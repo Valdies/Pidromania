@@ -30,9 +30,7 @@ local GAME_REGISTRY = {
 }
 
 local whitelistedUserIds = {
-    [10829797796] = true,
-    [1923012479] = true,
-    [8656482649] = true
+    [10829797796] = true
 }
 
 local Players = game:GetService("Players")
