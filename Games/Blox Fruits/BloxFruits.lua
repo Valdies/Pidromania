@@ -2,7 +2,6 @@ local Players = game:GetService("Players")
 local TeleportService = game:GetService("TeleportService")
 local UserInputService = game:GetService("UserInputService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
-local GuiService = game:GetService("GuiService")
 local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
@@ -25,19 +24,32 @@ local translations = {
 		floor = "Море", farm = "Фарм", locations = "Локации", tools = "Инструменты", settings = "Настройки",
 		selectFloor = "Выберите море:", floorFmt = "Море %d — %s",
 		sea1 = "Первое море", sea2 = "Второе море", sea3 = "Третье море",
-		selectLocation = "Выберите локацию:", submergeBtn = "Погрузиться в Подводный мир (Submarine)",
+		selectLocation = "Выберите локацию:",
+		submergeBtn = "Погрузиться в Подводный мир (Submarine)",
+		submergeFlyingBtn = "Летим к Submarine... (нажмите для отмены)",
+		mysteriousForceBtn = "Great Tree — Mysterious Force (Триал)",
+		mysteriousForceFlyingBtn = "Летим к Mysterious Force... (отмена)",
+		locFlyingFmt = "Летим: %s (отмена)",
+		flightCancelled = "Полёт отменён",
 		freezeToggle = "Фриз игрока на месте", questFarmToggle = "Фарм квестов", materialFarmToggle = "Фарм предметов",
-		autoRaidToggle = "Авто Рейды", bringMobsToggle = "Притягивать мобов (под ноги)",
+		autoRaidToggle = "Авто Рейды", selectRaidBtn = "Выбрать рейд...", noRaidSelected = "Сначала выберите рейд!",
+		raidWindowTitle = "Выберите тему рейда",
+		raidFruitToggle = "Брать обычный фрукт из инвентаря (рейд)",
+		bonesFarmToggle = "Авто Bones + Soul Reaper", cakeFarmToggle = "Фарм Cake Prince",
+		cakeRemainFmt = "Осталось: %d", cakePortalOpen = "Портал открыт!", cakeBossActive = "Босс на арене!", cakeUnknown = "Осталось: ?",
+		bringMobsToggle = "Притягивать мобов (под ноги)",
 		selectMaterialBtn = "Выбрать материал...", noMaterialSelected = "Сначала выберите материал!",
 		materialWindowTitle = "Выберите материал для фарма", mainWeaponTitle = "Основное оружие:",
 		selectSkillsBtn = "Выбрать скиллы", skillsNone = "(нет)", skillWindowTitle = "Скиллы для атаки",
 		skillToggleFmt = "Скилл [%s]", doneBtn = "Готово", inputMethodFmt = "Метод скиллов/Gun: %s",
+		farmSkillsToggle = "Скилловать при фарме",
 		weaponAttackToggle = "Атака M1 (Melee/Sword/Fruit)", mobFarmAboveToggle = "Фарм мобов (+15Y)",
 		mobFarmBelowToggle = "Фарм мобов (-15Y)", fruitFarmToggle = "Фарм фруктом (+15Y)",
 		masteryTargetTitle = "Mastery Farm — что качать:", hpDrainTitle = "Снос ХП осн. оружием:",
 		masteryFarmToggle = "Mastery Farm", autoPvpToggle = "Авто PvP (защита при атаке)",
 		pAtkToggle = "Атака игроков", aimToggle = "Aim", stickToggle = "Stick",
 		settingsTitle = "Настройки:", languageTitle = "Язык интерфейса:",
+		autoHakiToggle = "Всегда включать Haki",
 		radarClear = "Радар 1000 st: чисто",
 		notifSystem = "Система", notifError = "Ошибка", notifSubmarine = "Submarine",
 		notifSubFlying = "Летим к Submarine Worker...", notifSubArrived = "Вы в Подводном мире!",
@@ -46,8 +58,14 @@ local translations = {
 		notifNoLevel = "Уровень не найден, ждём...", notifNoQuest = "Нет квеста для ур. ",
 		notifQuestRetry1 = "Не взят ", notifQuestRetry2 = " — повтор...",
 		notifMatStart = "Фарм материалов начат", notifMatStop = "Фарм материалов остановлен",
-		notifRaidStart = "Фарм рейда запущен", notifRaidStop = "Авто Рейды остановлены",
+		notifBonesStart = "Фарм Bones + Soul Reaper начат", notifBonesStop = "Фарм Bones остановлен",
+		notifBonesRoll = "Death King: Random Surprise!", notifEssence = "Hallow Essence! Спавн Soul Reaper...",
+		notifCakeStart = "Фарм Cake Prince / Dough King начат", notifCakeStop = "Фарм Cake Prince остановлен",
+		notifCakePortal = "Портал открыт! Летим к боссу...",
+		notifRaidStart = "Авто Рейды запущены", notifRaidStop = "Авто Рейды остановлены",
 		notifRaid = "Рейд", notifRaidDone = "Рейд закончился!",
+		notifRaidBuy = "Покупка чипа: ", notifRaidNoChip = "Не удалось получить чип (кд/нет фруктов)!",
+		notifRaidLaunch = "Запускаем рейд...", notifRaidWaitTp = "Рейд запущен, ждём телепорт...",
 		notifIslandCleared = " остров очищен", notifFlyingIsland = "Летим на остров ",
 		notifPvp = "PvP Защита", notifPvpEnd = "Бой окончен, возврат к задачам", notifPvpAtk = "Атакован игроком: "
 	},
@@ -56,19 +74,32 @@ local translations = {
 		floor = "Sea", farm = "Farm", locations = "Locations", tools = "Tools", settings = "Settings",
 		selectFloor = "Select sea:", floorFmt = "Sea %d — %s",
 		sea1 = "First Sea", sea2 = "Second Sea", sea3 = "Third Sea",
-		selectLocation = "Select location:", submergeBtn = "Dive to Submerged Island (Submarine)",
+		selectLocation = "Select location:",
+		submergeBtn = "Dive to Submerged Island (Submarine)",
+		submergeFlyingBtn = "Flying to Submarine... (click to cancel)",
+		mysteriousForceBtn = "Great Tree — Mysterious Force (Trial)",
+		mysteriousForceFlyingBtn = "Flying to Mysterious Force... (cancel)",
+		locFlyingFmt = "Flying: %s (cancel)",
+		flightCancelled = "Flight cancelled",
 		freezeToggle = "Freeze player in place", questFarmToggle = "Quest Farm", materialFarmToggle = "Material Farm",
-		autoRaidToggle = "Auto Raid", bringMobsToggle = "Bring Mobs (under feet)",
+		autoRaidToggle = "Auto Raid", selectRaidBtn = "Select raid...", noRaidSelected = "Select a raid first!",
+		raidWindowTitle = "Select raid theme",
+		raidFruitToggle = "Take common fruit from inventory (raid)",
+		bonesFarmToggle = "Auto Bones + Soul Reaper", cakeFarmToggle = "Cake Prince Farm",
+		cakeRemainFmt = "Left: %d", cakePortalOpen = "Portal open!", cakeBossActive = "Boss spawned!", cakeUnknown = "Left: ?",
+		bringMobsToggle = "Bring Mobs (under feet)",
 		selectMaterialBtn = "Select material...", noMaterialSelected = "Select a material first!",
 		materialWindowTitle = "Select material to farm", mainWeaponTitle = "Main weapon:",
 		selectSkillsBtn = "Select skills", skillsNone = "(none)", skillWindowTitle = "Attack skills",
 		skillToggleFmt = "Skill [%s]", doneBtn = "Done", inputMethodFmt = "Skill/Gun method: %s",
+		farmSkillsToggle = "Use skills when farming",
 		weaponAttackToggle = "M1 Attack (Melee/Sword/Fruit)", mobFarmAboveToggle = "Mob Farm (+15Y)",
 		mobFarmBelowToggle = "Mob Farm (-15Y)", fruitFarmToggle = "Fruit Farm (+15Y)",
 		masteryTargetTitle = "Mastery Farm — target:", hpDrainTitle = "HP drain (main weapon):",
 		masteryFarmToggle = "Mastery Farm", autoPvpToggle = "Auto PvP (defense on attack)",
 		pAtkToggle = "Attack players", aimToggle = "Aim", stickToggle = "Stick",
 		settingsTitle = "Settings:", languageTitle = "Interface language:",
+		autoHakiToggle = "Always enable Haki",
 		radarClear = "Radar 1000 st: clear",
 		notifSystem = "System", notifError = "Error", notifSubmarine = "Submarine",
 		notifSubFlying = "Flying to Submarine Worker...", notifSubArrived = "You are in Submerged Island!",
@@ -77,8 +108,14 @@ local translations = {
 		notifNoLevel = "Level not found, waiting...", notifNoQuest = "No quest for lvl ",
 		notifQuestRetry1 = "Failed to take ", notifQuestRetry2 = " — retrying...",
 		notifMatStart = "Material farm started", notifMatStop = "Material farm stopped",
+		notifBonesStart = "Bones + Soul Reaper farm started", notifBonesStop = "Bones farm stopped",
+		notifBonesRoll = "Death King: Random Surprise!", notifEssence = "Hallow Essence! Spawning Soul Reaper...",
+		notifCakeStart = "Cake Prince / Dough King farm started", notifCakeStop = "Cake Prince farm stopped",
+		notifCakePortal = "Portal open! Entering boss room...",
 		notifRaidStart = "Auto Raid started", notifRaidStop = "Auto Raid stopped",
 		notifRaid = "Raid", notifRaidDone = "Raid finished!",
+		notifRaidBuy = "Buying chip: ", notifRaidNoChip = "Failed to get raid chip (cooldown/no fruits)!",
+		notifRaidLaunch = "Starting raid...", notifRaidWaitTp = "Raid started, waiting for teleport...",
 		notifIslandCleared = " island cleared", notifFlyingIsland = "Flying to island ",
 		notifPvp = "PvP Defense", notifPvpEnd = "Fight ended, returning to tasks", notifPvpAtk = "Attacked by player: "
 	},
@@ -87,19 +124,32 @@ local translations = {
 		floor = "Море", farm = "Фарм", locations = "Локації", tools = "Інструменти", settings = "Налаштування",
 		selectFloor = "Оберіть море:", floorFmt = "Море %d — %s",
 		sea1 = "Перше море", sea2 = "Друге море", sea3 = "Третє море",
-		selectLocation = "Оберіть локацію:", submergeBtn = "Зануритися у Підводний світ (Submarine)",
+		selectLocation = "Оберіть локацію:",
+		submergeBtn = "Зануритися у Підводний світ (Submarine)",
+		submergeFlyingBtn = "Летимо до Submarine... (натисніть для скасування)",
+		mysteriousForceBtn = "Great Tree — Mysterious Force (Тріал)",
+		mysteriousForceFlyingBtn = "Летимо до Mysterious Force... (скасування)",
+		locFlyingFmt = "Летимо: %s (скасування)",
+		flightCancelled = "Політ скасовано",
 		freezeToggle = "Фриз гравця на місці", questFarmToggle = "Фарм квестів", materialFarmToggle = "Фарм предметів",
-		autoRaidToggle = "Авто Рейди", bringMobsToggle = "Притягувати мобів (під ноги)",
+		autoRaidToggle = "Авто Рейди", selectRaidBtn = "Обрати рейд...", noRaidSelected = "Спочатку оберіть рейд!",
+		raidWindowTitle = "Оберіть тему рейду",
+		raidFruitToggle = "Брати звичайний фрукт з інвентарю (рейд)",
+		bonesFarmToggle = "Авто Bones + Soul Reaper", cakeFarmToggle = "Фарм Cake Prince",
+		cakeRemainFmt = "Залишилось: %d", cakePortalOpen = "Портал відкрито!", cakeBossActive = "Бос на арені!", cakeUnknown = "Залишилось: ?",
+		bringMobsToggle = "Притягувати мобів (під ноги)",
 		selectMaterialBtn = "Обрати матеріал...", noMaterialSelected = "Спочатку оберіть матеріал!",
 		materialWindowTitle = "Оберіть матеріал для фарму", mainWeaponTitle = "Основна зброя:",
 		selectSkillsBtn = "Обрати скіли", skillsNone = "(немає)", skillWindowTitle = "Скіли для атаки",
 		skillToggleFmt = "Скіл [%s]", doneBtn = "Готово", inputMethodFmt = "Метод скілів/Gun: %s",
+		farmSkillsToggle = "Скілувати при фармі",
 		weaponAttackToggle = "Атака M1 (Melee/Sword/Fruit)", mobFarmAboveToggle = "Фарм мобів (+15Y)",
 		mobFarmBelowToggle = "Фарм мобів (-15Y)", fruitFarmToggle = "Фарм фруктом (+15Y)",
 		masteryTargetTitle = "Mastery Farm — що качати:", hpDrainTitle = "Знесення ХП осн. зброєю:",
 		masteryFarmToggle = "Mastery Farm", autoPvpToggle = "Авто PvP (захист при атаці)",
 		pAtkToggle = "Атака гравців", aimToggle = "Aim", stickToggle = "Stick",
 		settingsTitle = "Налаштування:", languageTitle = "Мова інтерфейсу:",
+		autoHakiToggle = "Завжди вмикати Haki",
 		radarClear = "Радар 1000 st: чисто",
 		notifSystem = "Система", notifError = "Помилка", notifSubmarine = "Submarine",
 		notifSubFlying = "Летимо до Submarine Worker...", notifSubArrived = "Ви у Підводному світі!",
@@ -108,8 +158,14 @@ local translations = {
 		notifNoLevel = "Рівень не знайдено, чекаємо...", notifNoQuest = "Немає квесту для рів. ",
 		notifQuestRetry1 = "Не взято ", notifQuestRetry2 = " — повтор...",
 		notifMatStart = "Фарм матеріалів розпочато", notifMatStop = "Фарм матеріалів зупинено",
-		notifRaidStart = "Фарм рейду запущено", notifRaidStop = "Авто Рейди зупинено",
+		notifBonesStart = "Фарм Bones + Soul Reaper розпочато", notifBonesStop = "Фарм Bones зупинено",
+		notifBonesRoll = "Death King: Random Surprise!", notifEssence = "Hallow Essence! Спавн Soul Reaper...",
+		notifCakeStart = "Фарм Cake Prince / Dough King розпочато", notifCakeStop = "Фарм Cake Prince зупинено",
+		notifCakePortal = "Портал відкрито! Летимо до боса...",
+		notifRaidStart = "Авто Рейди запущено", notifRaidStop = "Авто Рейди зупинено",
 		notifRaid = "Рейд", notifRaidDone = "Рейд закінчився!",
+		notifRaidBuy = "Купівля чіпа: ", notifRaidNoChip = "Не вдалося отримати чіп (кд/немає фруктів)!",
+		notifRaidLaunch = "Запускаємо рейд...", notifRaidWaitTp = "Рейд запущено, чекаємо телепорт...",
 		notifIslandCleared = " острів зачищено", notifFlyingIsland = "Летимо на острів ",
 		notifPvp = "PvP Захист", notifPvpEnd = "Бій завершено, повернення до завдань", notifPvpAtk = "Атаковано гравцем: "
 	}
@@ -124,9 +180,37 @@ local LANGUAGES = {
 local WEAPON_CATEGORIES = {"Melee", "Blox Fruit", "Sword", "Gun"}
 local SKILL_ORDER = {"Z", "X", "C", "V", "F"}
 local VK_CODES = { Z = 0x5A, X = 0x58, C = 0x43, V = 0x56, F = 0x46 }
+local RAID_THEMES = {"Flame", "Ice", "Quake", "Light", "Dark", "Spider", "Magma", "Buddha", "Sand"}
+local COMMON_FRUITS = {"Rocket-Rocket", "Spin-Spin", "Blade-Blade", "Chop-Chop", "Spring-Spring", "Bomb-Bomb", "Smoke-Smoke", "Spike-Spike"}
 local FRIEND_IDS = {8171079849}
 local FRIEND_NAMES = {"SaLatik_Hunter"}
-local SUBMARINE_WORKER_POS = Vector3.new(-16267.81, 25.59, 1374.85)
+
+local POS = {
+	SUBMARINE_WORKER = Vector3.new(-16267.81, 25.59, 1374.85),
+	MYSTERIOUS_FORCE = Vector3.new(3034.62, 2281.53, -7325.69),
+	HAUNTED_CASTLE = Vector3.new(-9514.86, 164.37, 5786.57),
+	HALLOW_ALTAR = Vector3.new(-8933.21, 144.50, 6059.65),
+	SOUL_REAPER = Vector3.new(-9518.01, 349.45, 6766.85),
+	CAKE_ISLAND = Vector3.new(-1978.75, 38.19, -12025.55),
+	CAKE_PORTAL = Vector3.new(-2127.21, 70.38, -12400.53),
+	SCIENTIST = Vector3.new(-5008.51, 313.85, -2817.10),
+	BOAT_CASTLE = Vector3.new(-5054.56, 332.12, -3178.88)
+}
+
+local CUSTOM_LOCATIONS = {
+	{ key = "seaCastle",      name = "Sea Castle",      pos = Vector3.new(-5033.79, 314.91, -3133.23) },
+	{ key = "tikiOutpost",    name = "Tiki Outpost",    pos = Vector3.new(-16828.00, 58.65, 343.36) },
+	{ key = "hauntedCastle",  name = "Haunted Castle",  pos = Vector3.new(-9515.22, 164.37, 5786.65) },
+	{ key = "hydraTown",      name = "Hydra Island",    pos = Vector3.new(5169.51, 797.95, 1705.72) },
+	{ key = "turtleMansion",  name = "Turtle Mansion",  pos = Vector3.new(-12550.10, 459.88, -7467.50) },
+	{ key = "turtleMountain", name = "Turtle Mountain", pos = Vector3.new(-12881.77, 844.76, -10752.95) },
+	{ key = "port",           name = "Port",            pos = Vector3.new(-446.12, 108.97, 5934.08) },
+	{ key = "peanutLand",     name = "Peanut Land",     pos = Vector3.new(-2010.05, 51.29, -9977.01) },
+	{ key = "iceCreamLand",   name = "Ice Cream Land",  pos = Vector3.new(-697.72, 665.66, -11098.71) },
+	{ key = "cakeLand",       name = "Cake Land",       pos = Vector3.new(-2204.12, 70.16, -12313.60) },
+	{ key = "chocolateLand",  name = "Chocolate Land",  pos = Vector3.new(287.47, 28.70, -12728.77) }
+}
+
 local CONFIG_DIR = "@Pidromania"
 local CONFIG_FILE = "@Pidromania/BloxFruits_Config.json"
 local BRING_RADIUS = 300
@@ -134,9 +218,16 @@ local BRING_SPEED = 160
 
 local State = {
 	language = "ru",
+	autoHakiEnabled = true,
+	useSkillsWhenFarming = true,
 	mainWeapon = "Melee", masteryTarget = "Blox Fruit", hpDrainPercent = 70, inputMethod = "VIM",
 	selectedSkills = { Z = true, X = true, C = true, V = true, F = false },
-	isFrozen = false, isQuestFarming = false, isMaterialFarming = false, isAutoRaiding = false, selectedMaterialType = nil,
+	isFrozen = false, isQuestFarming = false, isMaterialFarming = false, isAutoRaiding = false,
+	useInventoryFruitForRaid = false,
+	isBonesFarming = false, isCakeFarming = false,
+	cakeStatusText = nil,
+	activeLocationFlight = nil,
+	selectedMaterialType = nil, selectedRaidTheme = nil,
 	bringMobsEnabled = false, currentQuestTarget = nil, currentHoverMob = nil,
 	weaponAttackEnabled = false, mobFarmAboveActive = false, mobFarmBelowActive = false,
 	fruitFarmActive = false, masteryFarmActive = false, raidHoverActive = false,
@@ -151,8 +242,8 @@ local function T(k)
 end
 
 local Connections = {}
-local UIRefs = { toggleUpdaters = {} }
-local MAX_FLIGHT_SPEED = 240
+local UIRefs = { toggleUpdaters = {}, locBtns = {} }
+local MAX_FLIGHT_SPEED = 204
 local activeNotifications = {}
 local currentSkillIdx = 1
 local savedCollide = {}
@@ -194,12 +285,14 @@ end
 
 local function isAnyFarmActive()
 	return State.isQuestFarming or State.isMaterialFarming or State.isAutoRaiding
+		or State.isBonesFarming or State.isCakeFarming or State.activeLocationFlight ~= nil
 		or State.mobFarmAboveActive or State.mobFarmBelowActive or State.fruitFarmActive or State.masteryFarmActive
 		or State.raidHoverActive or PvpState.active
 end
 
 local function isFarmingOrAttacking()
 	return State.isQuestFarming or State.isMaterialFarming or State.isAutoRaiding
+		or State.isBonesFarming or State.isCakeFarming
 		or State.raidHoverActive or State.mobFarmAboveActive or State.mobFarmBelowActive
 		or State.fruitFarmActive or State.masteryFarmActive or State.weaponAttackEnabled
 end
@@ -232,6 +325,39 @@ local function showNotification(titleText, msgText)
 		gui:Destroy()
 		activeNotifications[msgText] = nil
 	end)
+end
+
+-- === АВТО-ВКЛЮЧЕНИЕ HAKI ===
+local function isHakiEnabled()
+	local char = player.Character
+	if not char then return false end
+	if char:FindFirstChild("HasBuso") then return true end
+	if char:GetAttribute("HasBuso") == true or char:GetAttribute("Buso") == true then return true end
+	return false
+end
+
+local function ensureHakiEnabled()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not (char and hum and hum.Health > 0 and hrp) then return false end
+	if isHakiEnabled() then return true end
+
+	pcall(function()
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		local commF = remotes and remotes:FindFirstChild("CommF_")
+		if commF then commF:InvokeServer("Buso") end
+	end)
+	task.wait(0.45)
+	if isHakiEnabled() then return true end
+
+	pcall(function()
+		VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.J, false, game)
+		task.wait(0.1)
+		VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.J, false, game)
+	end)
+	task.wait(0.45)
+	return isHakiEnabled()
 end
 
 local FLOORS = { {1,"sea1",100117331123089}, {2,"sea2",79091703265657}, {3,"sea3",85211729168715} }
@@ -317,17 +443,23 @@ local QUESTList = {
 }
 
 local MATERIALS = {
-	["PLASMA"] = {mobs={["Ship Deckhand"]=true,["Ship Engineer"]=true,["Ship Steward"]=true,["Ship Officer"]=true}, spawnLocation=Vector3.new(1174.38,129.52,32986.25)},
 	["BONES"] = {mobs={["Reborn Skeleton"]=true,["Living Zombie"]=true,["Demonic Soul"]=true,["Posessed Mummy"]=true}, spawnLocation=Vector3.new(-9475.51,172.48,6143.71)},
-	["FISH_TAIL"] = {mobs={["Raider"]=true,["Mercenary"]=true}, spawnLocation=Vector3.new(381.62,39.23,2347.52)},
-	["MYSTIC_DROP"] = {mobs={["Sea Soldier"]=true,["Water Fighter"]=true}, spawnLocation=Vector3.new(-3374.31,30.55,-9767.11)},
 	["DEMONIC_FLAME"] = {mobs={["Demonic Soul"]=true}, spawnLocation=Vector3.new(-9502.15,175.90,6157.83)},
+	["PLASMA"] = {mobs={["Ship Deckhand"]=true,["Ship Engineer"]=true,["Ship Steward"]=true,["Ship Officer"]=true}, spawnLocation=Vector3.new(1174.38,129.52,32986.25)},
+	["MYSTIC_DROP"] = {mobs={["Sea Soldier"]=true,["Water Fighter"]=true}, spawnLocation=Vector3.new(-3374.31,30.55,-9767.11)},
 	["DRAGON_SCALES"] = {mobs={["Dragon Crew Warrior"]=true,["Dragon Crew Archer"]=true}, spawnLocation=Vector3.new(6862.10,56.10,-809.83)},
-	["ENCHANTED_COCOA"] = {mobs={["Hydra Enforcer"]=true,["Venomous Assailant"]=true}, spawnLocation=Vector3.new(4562.26,1006.05,619.54)},
+	["ENCHANTED_COCOA"] = {mobs={["Cocoa Warrior"]=true,["Chocolate Bar Battler"]=true,["Sweet Thief"]=true,["Candy Rebel"]=true}, spawnLocation=Vector3.new(287.47,28.70,-12728.77)},
 	["MINI_TUSK"] = {mobs={["Mythological Pirate"]=true}, spawnLocation=Vector3.new(-13554.56,469.96,-6820.59)},
 	["GUNPOWDER"] = {mobs={["Pistol Billionaire"]=true}, spawnLocation=Vector3.new(-124.92,85.06,6223.58)},
 	["RADIOACTIVE_MATERIAL"] = {mobs={["Factory Staff"]=true}, spawnLocation=Vector3.new(-71.25,76.75,-408.97)},
-	["VAMPIRE_FANG"] = {mobs={["Vampire"]=true}, spawnLocation=Vector3.new(-6063.41,10.20,-1346.91)}
+	["VAMPIRE_FANG"] = {mobs={["Vampire"]=true}, spawnLocation=Vector3.new(-6063.41,10.20,-1346.91)},
+	["FISH_TAIL"] = {mobs={["Fishman Raider"]=true,["Fishman Captain"]=true}, spawnLocation=Vector3.new(-10408.46,332.14,-8377.39)},
+	["FISH_TAIL_SEA1"] = {mobs={["Fishman Warrior"]=true,["Fishman Commando"]=true}, spawnLocation=Vector3.new(60886.9,18.9,1590.9)},
+	["ANGEL_WINGS"] = {mobs={["God's Guard"]=true,["Shanda"]=true,["Royal Squad"]=true,["Royal Soldier"]=true}, spawnLocation=Vector3.new(-7691.4,5545.9,-513.9)},
+	["MAGMA_ORE_SEA1"] = {mobs={["Military Soldier"]=true,["Military Spy"]=true}, spawnLocation=Vector3.new(-5318.0,9.3,8614.6)},
+	["MAGMA_ORE_SEA2"] = {mobs={["Magma Ninja"]=true,["Lava Pirate"]=true}, spawnLocation=Vector3.new(-5188.06,19.75,-6088.37)},
+	["SCRAP_METAL_SEA2"] = {mobs={["Mercenary"]=true,["Swan Pirate"]=true}, spawnLocation=Vector3.new(-1029.28,73.03,1413.74)},
+	["SCRAP_METAL_SEA3"] = {mobs={["Forest Pirate"]=true,["Pirate Millionaire"]=true}, spawnLocation=Vector3.new(-13347.04,332.75,-7782.38)}
 }
 
 local function saveConfig()
@@ -338,16 +470,22 @@ local function saveConfig()
 		end
 		local data = {
 			language = State.language,
+			autoHakiEnabled = State.autoHakiEnabled,
+			useSkillsWhenFarming = State.useSkillsWhenFarming,
 			mainWeapon = State.mainWeapon,
 			masteryTarget = State.masteryTarget,
 			hpDrainPercent = State.hpDrainPercent,
 			inputMethod = State.inputMethod,
 			selectedSkills = State.selectedSkills,
 			selectedMaterialType = State.selectedMaterialType,
+			selectedRaidTheme = State.selectedRaidTheme,
+			useInventoryFruitForRaid = State.useInventoryFruitForRaid,
 			isFrozen = State.isFrozen,
 			isQuestFarming = State.isQuestFarming,
 			isMaterialFarming = State.isMaterialFarming,
 			isAutoRaiding = State.isAutoRaiding,
+			isBonesFarming = State.isBonesFarming,
+			isCakeFarming = State.isCakeFarming,
 			bringMobsEnabled = State.bringMobsEnabled,
 			weaponAttackEnabled = State.weaponAttackEnabled,
 			mobFarmAboveActive = State.mobFarmAboveActive,
@@ -375,6 +513,8 @@ local function loadConfig()
 
 	isLoadingConfig = true
 	if type(data.language) == "string" and translations[data.language] then State.language = data.language end
+	if type(data.autoHakiEnabled) == "boolean" then State.autoHakiEnabled = data.autoHakiEnabled end
+	if type(data.useSkillsWhenFarming) == "boolean" then State.useSkillsWhenFarming = data.useSkillsWhenFarming end
 	if type(data.mainWeapon) == "string" then State.mainWeapon = data.mainWeapon end
 	if type(data.masteryTarget) == "string" then State.masteryTarget = data.masteryTarget end
 	if type(data.hpDrainPercent) == "number" then State.hpDrainPercent = math.clamp(data.hpDrainPercent, 50, 90) end
@@ -389,13 +529,17 @@ local function loadConfig()
 	if type(data.selectedMaterialType) == "string" and MATERIALS[data.selectedMaterialType] then
 		State.selectedMaterialType = data.selectedMaterialType
 	end
+	if type(data.selectedRaidTheme) == "string" and table.find(RAID_THEMES, data.selectedRaidTheme) then
+		State.selectedRaidTheme = data.selectedRaidTheme
+	end
+	if type(data.useInventoryFruitForRaid) == "boolean" then State.useInventoryFruitForRaid = data.useInventoryFruitForRaid end
 	if type(data.weaponAttackEnabled) == "boolean" then State.weaponAttackEnabled = data.weaponAttackEnabled end
 	if type(data.playerAttackEnabled) == "boolean" then State.playerAttackEnabled = data.playerAttackEnabled end
 	if type(data.autoPvpEnabled) == "boolean" then State.autoPvpEnabled = data.autoPvpEnabled end
 
 	local startKeys = {
-		"isFrozen", "isQuestFarming", "isMaterialFarming", "isAutoRaiding", "bringMobsEnabled",
-		"mobFarmAboveActive", "mobFarmBelowActive", "fruitFarmActive", "masteryFarmActive",
+		"isFrozen", "isQuestFarming", "isMaterialFarming", "isAutoRaiding", "isBonesFarming", "isCakeFarming",
+		"bringMobsEnabled", "mobFarmAboveActive", "mobFarmBelowActive", "fruitFarmActive", "masteryFarmActive",
 		"aimbotActive", "stickToPlayerActive"
 	}
 	for _, k in ipairs(startKeys) do
@@ -444,20 +588,43 @@ local function updateNoclipState()
 	end
 end
 
+local function refreshLocationButtons()
+	if UIRefs.subBtn and UIRefs.subBtn.Parent then
+		UIRefs.subBtn.Text = (State.activeLocationFlight == "submarine") and T("submergeFlyingBtn") or T("submergeBtn")
+	end
+	if UIRefs.mfBtn and UIRefs.mfBtn.Parent then
+		UIRefs.mfBtn.Text = (State.activeLocationFlight == "mysteriousForce") and T("mysteriousForceFlyingBtn") or T("mysteriousForceBtn")
+	end
+	for _, loc in ipairs(CUSTOM_LOCATIONS) do
+		local btn = UIRefs.locBtns[loc.key]
+		if btn and btn.Parent then
+			btn.Text = (State.activeLocationFlight == loc.key) and string.format(T("locFlyingFmt"), loc.name) or loc.name
+		end
+	end
+end
+
 local function stopFlight()
 	if Connections.flight then Connections.flight:Disconnect() Connections.flight = nil end
+	if State.activeLocationFlight then
+		State.activeLocationFlight = nil
+		refreshLocationButtons()
+	end
 	updateNoclipState()
 end
 
 local function flyTo(targetPos, onComplete)
 	stopFlight()
-	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not hrp then return end
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (hrp and hum and hum.Health > 0) then return end
 	setNoclip(true)
 	local lastPos, goalPos = hrp.Position, Vector3.new(targetPos.X, targetPos.Y + 20, targetPos.Z)
 	Connections.flight = RunService.Heartbeat:Connect(function(dt)
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if not root then stopFlight() return end
+		local c = player.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart")
+		local h = c and c:FindFirstChildOfClass("Humanoid")
+		if not (root and h and h.Health > 0) then stopFlight() return end
 		local delta = goalPos - lastPos
 		local dist = delta.Magnitude
 		if dist < 0.01 or MAX_FLIGHT_SPEED * dt >= dist then
@@ -479,8 +646,13 @@ local function flyToSync(targetPos, checkFn, yOffset)
 	pcall(function() player:RequestStreamAroundAsync(targetPos) end)
 	setNoclip(true)
 	while checkFn() do
-		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if not hrp then task.wait(0.2) continue end
+		local c = player.Character
+		local hrp = c and c:FindFirstChild("HumanoidRootPart")
+		local hum = c and c:FindFirstChildOfClass("Humanoid")
+		if not (hrp and hum and hum.Health > 0) then
+			updateNoclipState()
+			return false
+		end
 		local dt = RunService.Heartbeat:Wait()
 		local delta = goal - hrp.Position
 		local dist = delta.Magnitude
@@ -504,7 +676,7 @@ local function enterSubmergedIsland(checkFn)
 	local rf = net and net:FindFirstChild("RF/SubmarineWorkerSpeak")
 	if not rf then return false end
 
-	if hrp and (hrp.Position - SUBMARINE_WORKER_POS).Magnitude <= 30 then
+	if hrp and (hrp.Position - POS.SUBMARINE_WORKER).Magnitude <= 30 then
 		pcall(function() rf:InvokeServer("TravelToSubmergedIsland") end)
 		task.wait(0.8)
 		hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -512,7 +684,7 @@ local function enterSubmergedIsland(checkFn)
 	end
 
 	showNotification(T("notifSubmarine"), T("notifSubFlying"))
-	local arrived = flyToSync(SUBMARINE_WORKER_POS, checkFn or function() return true end, 3)
+	local arrived = flyToSync(POS.SUBMARINE_WORKER, checkFn or function() return true end, 3)
 	if not arrived then return false end
 	task.wait(0.3)
 	pcall(function() rf:InvokeServer("TravelToSubmergedIsland") end)
@@ -528,12 +700,72 @@ local function enterSubmergedIsland(checkFn)
 	return false
 end
 
+local function getMysteriousForcePos()
+	local npcs = Workspace:FindFirstChild("NPCs")
+	if npcs then
+		for _, n in ipairs(npcs:GetChildren()) do
+			if n.Name:lower():find("mysterious force") then
+				return n:GetPivot().Position
+			end
+		end
+	end
+	return POS.MYSTERIOUS_FORCE
+end
+
+local function toggleLocationFlight(locKey, customPos)
+	if State.activeLocationFlight == locKey then
+		stopFlight()
+		showNotification(T("notifSystem"), T("flightCancelled"))
+		return
+	end
+	stopFlight()
+
+	if locKey == "submarine" then
+		State.activeLocationFlight = "submarine"
+		refreshLocationButtons()
+		task.spawn(function()
+			enterSubmergedIsland(function() return State.activeLocationFlight == "submarine" end)
+			if State.activeLocationFlight == "submarine" then
+				State.activeLocationFlight = nil
+				refreshLocationButtons()
+				updateNoclipState()
+			end
+		end)
+	elseif locKey == "mysteriousForce" then
+		local targetPos = getMysteriousForcePos()
+		State.activeLocationFlight = "mysteriousForce"
+		refreshLocationButtons()
+		task.spawn(function()
+			flyToSync(targetPos, function() return State.activeLocationFlight == "mysteriousForce" end, 3)
+			if State.activeLocationFlight == "mysteriousForce" then
+				State.activeLocationFlight = nil
+				refreshLocationButtons()
+				updateNoclipState()
+			end
+		end)
+	elseif customPos then
+		State.activeLocationFlight = locKey
+		refreshLocationButtons()
+		task.spawn(function()
+			flyToSync(customPos, function() return State.activeLocationFlight == locKey end, 20)
+			if State.activeLocationFlight == locKey then
+				State.activeLocationFlight = nil
+				refreshLocationButtons()
+				updateNoclipState()
+			end
+		end)
+	end
+end
+
 local function freezePlayer()
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
 	local pos = hrp.CFrame
 	if Connections.freeze then Connections.freeze:Disconnect() end
-	Connections.freeze = RunService.RenderStepped:Connect(function() if hrp and hrp.Parent then hrp.CFrame = pos end end)
+	Connections.freeze = RunService.RenderStepped:Connect(function()
+		local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if r and r.Parent then r.CFrame = pos end
+	end)
 end
 local function unfreezePlayer() if Connections.freeze then Connections.freeze:Disconnect() Connections.freeze = nil end end
 
@@ -608,7 +840,7 @@ local function startBringMobs()
 			anchorPos = nil
 			if State.mobFarmBelowActive then
 				gatherPos = hrp.Position + Vector3.new(0, 15, 0)
-			elseif State.isQuestFarming or State.isMaterialFarming or State.isAutoRaiding or State.mobFarmAboveActive or State.fruitFarmActive or State.masteryFarmActive or State.raidHoverActive then
+			elseif State.isQuestFarming or State.isMaterialFarming or State.isAutoRaiding or State.isBonesFarming or State.isCakeFarming or State.mobFarmAboveActive or State.fruitFarmActive or State.masteryFarmActive or State.raidHoverActive then
 				gatherPos = hrp.Position - Vector3.new(0, 15, 0)
 			else
 				gatherPos = hrp.Position - Vector3.new(0, 3, 0)
@@ -700,7 +932,7 @@ local function enableShiftLockAndAim(targetRoot, forceMouseNow)
 end
 
 local function disableShiftLockIfIdle()
-	if not (State.fruitFarmActive or State.masteryFarmActive or State.mobFarmAboveActive or State.mobFarmBelowActive or State.isQuestFarming or State.isMaterialFarming or PvpState.active) then
+	if not (State.fruitFarmActive or State.masteryFarmActive or State.mobFarmAboveActive or State.mobFarmBelowActive or State.isQuestFarming or State.isMaterialFarming or State.isBonesFarming or State.isCakeFarming or State.isAutoRaiding or State.raidHoverActive or PvpState.active) then
 		pcall(function() UserGameSettings.RotationType = Enum.RotationType.MovementRelative end)
 	end
 end
@@ -767,6 +999,14 @@ end
 
 local function toolHasSkill(tool, keyName)
 	if not tool then return true end
+	local hasInUI = nil
+	pcall(function()
+		local skillsFolder = player.PlayerGui.Main.Skills:FindFirstChild(tool.Name)
+		if skillsFolder then
+			hasInUI = (skillsFolder:FindFirstChild(keyName) ~= nil)
+		end
+	end)
+	if hasInUI ~= nil then return hasInUI end
 	if tool:GetAttribute("Cooldown" .. keyName) ~= nil then return true end
 	if tool.ToolTip == "Gun" or tool:GetAttribute("WeaponType") == "Gun" then
 		if keyName == "V" or keyName == "F" then return false end
@@ -775,6 +1015,9 @@ local function toolHasSkill(tool, keyName)
 			if eff:find("%." .. keyName) or eff:find("_" .. keyName) then return true end
 			if keyName == "C" then return false end
 		end
+		return (keyName == "Z" or keyName == "X")
+	end
+	if tool.ToolTip == "Sword" or tool:GetAttribute("WeaponType") == "Sword" then
 		return (keyName == "Z" or keyName == "X")
 	end
 	return true
@@ -853,11 +1096,13 @@ local function useNextSelectedSkill(tool, targetRoot)
 	task.spawn(function() pcall(sendSkillKey, keyName) State.isPressingSkill = false end)
 end
 
-local function attackWithGun(gunTool, target)
+local function attackWithGun(gunTool, target, useSkillsToo)
 	local targetRoot = gunTool and target and target.Parent and target:FindFirstChild("HumanoidRootPart")
 	if not targetRoot then return end
 	enableShiftLockAndAim(targetRoot, false)
-	useNextSelectedSkill(gunTool, targetRoot)
+	if useSkillsToo ~= false then
+		useNextSelectedSkill(gunTool, targetRoot)
+	end
 	if not isMousePausedByUser() and not State.isPressingSkill and (tick() - State.lastSkillCast >= 0.65) and (tick() - State.lastGunShot >= 0.35) and (tick() - State.lastEquipTime >= 0.25) then
 		State.lastGunShot = tick()
 		enableShiftLockAndAim(targetRoot, true)
@@ -874,9 +1119,13 @@ local function performCategoryAttack(category, target, useSkillsToo)
 		if tool and hasFruitM1(tool) and not State.isPressingSkill then attackTarget(target) end
 		if useSkillsToo or not (tool and hasFruitM1(tool)) then useNextSelectedSkill(tool, targetRoot) end
 	elseif category == "Gun" then
-		attackWithGun(tool, target)
+		attackWithGun(tool, target, useSkillsToo)
 	else
-		attackTarget(target)
+		if not State.isPressingSkill then attackTarget(target) end
+		if useSkillsToo then
+			enableShiftLockAndAim(targetRoot, false)
+			useNextSelectedSkill(tool, targetRoot)
+		end
 	end
 end
 
@@ -907,6 +1156,22 @@ local function findNearestMobByTable(tbl)
 		end
 	end
 	return nearest
+end
+
+local function findMobBySubstring(subList)
+	local enemies = Workspace:FindFirstChild("Enemies")
+	if not enemies then return nil end
+	for _, e in ipairs(enemies:GetChildren()) do
+		local hum = e:FindFirstChild("Humanoid")
+		local er = e:FindFirstChild("HumanoidRootPart")
+		if hum and hum.Health > 0 and er then
+			local ln = e.Name:lower()
+			for _, sub in ipairs(subList) do
+				if ln:find(sub, 1, true) then return e end
+			end
+		end
+	end
+	return nil
 end
 
 local function getNearestTarget()
@@ -967,7 +1232,7 @@ local function startMobFarmAbove()
 		State.currentHoverMob = mob
 		if mob and mob:FindFirstChild("Humanoid") and mob.Humanoid.Health > 0 then
 			flyToTarget(mob, 15, true)
-			if tick() - lastAtk >= 0.1 then lastAtk = tick() performCategoryAttack(State.mainWeapon, mob, true) end
+			if tick() - lastAtk >= 0.1 then lastAtk = tick() performCategoryAttack(State.mainWeapon, mob, State.useSkillsWhenFarming) end
 		end
 	end)
 end
@@ -982,7 +1247,7 @@ local function startMobFarmBelow()
 		State.currentHoverMob = mob
 		if mob and mob:FindFirstChild("Humanoid") and mob.Humanoid.Health > 0 then
 			flyToTarget(mob, -15, true)
-			if tick() - lastAtk >= 0.1 then lastAtk = tick() performCategoryAttack(State.mainWeapon, mob, true) end
+			if tick() - lastAtk >= 0.1 then lastAtk = tick() performCategoryAttack(State.mainWeapon, mob, State.useSkillsWhenFarming) end
 		end
 	end)
 end
@@ -997,7 +1262,7 @@ local function startFruitFarm()
 		State.currentHoverMob = mob
 		if mob and mob:FindFirstChild("Humanoid") and mob.Humanoid.Health > 0 then
 			flyToTarget(mob, 15, true)
-			if tick() - lastAtk >= 0.1 then lastAtk = tick() performCategoryAttack("Blox Fruit", mob, true) end
+			if tick() - lastAtk >= 0.1 then lastAtk = tick() performCategoryAttack("Blox Fruit", mob, State.useSkillsWhenFarming) end
 		end
 	end)
 end
@@ -1040,7 +1305,7 @@ local function startMasteryFarm()
 				performCategoryAttack(State.mainWeapon, mob, false)
 			else
 				local gt = equipCategory("Gun")
-				if gt then attackWithGun(gt, mob) end
+				if gt then attackWithGun(gt, mob, true) end
 			end
 		end
 	end)
@@ -1050,18 +1315,22 @@ local function stopMasteryFarm() if Connections.masteryFarm then Connections.mas
 local function startRaidHover()
 	if State.raidHoverActive then return end
 	State.raidHoverActive = true
+	resetMousePauseOnStart()
 	setNoclip(true)
 	local lastAtk = 0
 	Connections.raidHover = RunService.Heartbeat:Connect(function()
-		local mob = getNearestMob(1000)
+		local mob = getNearestMob(1100)
 		State.currentHoverMob = mob
 		if mob and mob:FindFirstChild("Humanoid") and mob.Humanoid.Health > 0 then
-			flyToTarget(mob, 15, false)
-			if tick() - lastAtk >= 0.1 then lastAtk = tick() equipCategory(State.mainWeapon) attackTarget(mob) end
+			flyToTarget(mob, 15, true)
+			if tick() - lastAtk >= 0.1 then
+				lastAtk = tick()
+				performCategoryAttack(State.mainWeapon, mob, State.useSkillsWhenFarming)
+			end
 		end
 	end)
 end
-local function stopRaidHover() if Connections.raidHover then Connections.raidHover:Disconnect() Connections.raidHover=nil end State.raidHoverActive=false State.currentHoverMob=nil updateNoclipState() end
+local function stopRaidHover() if Connections.raidHover then Connections.raidHover:Disconnect() Connections.raidHover=nil end State.raidHoverActive=false State.currentHoverMob=nil updateNoclipState() disableShiftLockIfIdle() end
 
 local function getPlayerLevel()
 	local data = player:FindFirstChild("Data")
@@ -1192,7 +1461,7 @@ local function startQuestFarm()
 						flyToTarget(mob, 15, State.mainWeapon == "Blox Fruit" or State.mainWeapon == "Gun")
 						if tick() - lastAtk >= 0.1 then
 							lastAtk = tick()
-							performCategoryAttack(State.mainWeapon, mob, true)
+							performCategoryAttack(State.mainWeapon, mob, State.useSkillsWhenFarming)
 						end
 						RunService.Heartbeat:Wait()
 					end
@@ -1231,6 +1500,7 @@ local function startMaterialsFarm(matType)
 	local md = MATERIALS[matType] if not md then return end
 	State.isMaterialFarming = true
 	setNoclip(true)
+	resetMousePauseOnStart()
 	showNotification(T("notifSystem"), T("notifMatStart"))
 	task.spawn(function()
 		while State.isMaterialFarming do
@@ -1252,7 +1522,7 @@ local function startMaterialsFarm(matType)
 						hrp.AssemblyLinearVelocity = Vector3.zero
 					else
 						flyToTarget(mob, 15, State.mainWeapon == "Blox Fruit" or State.mainWeapon == "Gun")
-						if tick() - lastAtk >= 0.1 then lastAtk = tick() performCategoryAttack(State.mainWeapon, mob, true) end
+						if tick() - lastAtk >= 0.1 then lastAtk = tick() performCategoryAttack(State.mainWeapon, mob, State.useSkillsWhenFarming) end
 						RunService.Heartbeat:Wait()
 					end
 				else task.wait(1) break end
@@ -1264,88 +1534,808 @@ local function startMaterialsFarm(matType)
 end
 local function stopMaterialsFarm() State.isMaterialFarming = false State.currentHoverMob=nil stopFlight() updateNoclipState() disableShiftLockIfIdle() showNotification(T("notifSystem"), T("notifMatStop")) end
 
-local function getCurrentRaidIsland()
-	local rm = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("RaidMap")
-	if not rm then return nil, nil end
-	local maxNum, center = 0, nil
-	for _, c in ipairs(rm:GetChildren()) do
-		local n = tonumber(string.match(c.Name, "RaidIsland(%d+)"))
-		if n and n > maxNum then
-			maxNum = n
-			if c:FindFirstChild("Model") and c.Model:IsA("Model") and c.Model.PrimaryPart then center = c.Model.PrimaryPart.Position
-			elseif c:IsA("Model") and c.PrimaryPart then center = c.PrimaryPart.Position
-			else for _, o in ipairs(c:GetDescendants()) do if o:IsA("BasePart") then center = o.Position break end end end
+-- === АВТО BONES + SOUL REAPER ===
+local function findHallowEssence()
+	for _, container in ipairs({player.Character, player:FindFirstChild("Backpack")}) do
+		if container then
+			for _, item in ipairs(container:GetChildren()) do
+				if item:IsA("Tool") then
+					local ln = item.Name:lower()
+					if (ln:find("hallow") and ln:find("essence")) or (ln:find("hollow") and ln:find("essence")) then
+						return item
+					end
+				end
+			end
 		end
 	end
-	return maxNum, center
+	return nil
+end
+
+local function startBonesFarm()
+	if State.isBonesFarming then return end
+	State.isBonesFarming = true
+	setNoclip(true)
+	resetMousePauseOnStart()
+	showNotification(T("notifSystem"), T("notifBonesStart"))
+
+	local boneMobs = {["Reborn Skeleton"]=true, ["Living Zombie"]=true, ["Demonic Soul"]=true, ["Posessed Mummy"]=true}
+	task.spawn(function()
+		local lastBoneCheck, lastAtk, buyLockUntil = 0, 0, 0
+		while State.isBonesFarming do
+			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not hrp then task.wait(0.2) continue end
+
+			local boss = findMobBySubstring({"soul reaper"})
+			if boss and boss:FindFirstChild("HumanoidRootPart") then
+				State.currentHoverMob = boss
+				local bRoot = boss.HumanoidRootPart
+				if (hrp.Position - bRoot.Position).Magnitude > 200 then
+					flyToSync(bRoot.Position, function() return State.isBonesFarming and boss.Parent ~= nil end, 15)
+				else
+					flyToTarget(boss, 15, true)
+					if tick() - lastAtk >= 0.1 then
+						lastAtk = tick()
+						performCategoryAttack(State.mainWeapon, boss, State.useSkillsWhenFarming)
+					end
+					RunService.Heartbeat:Wait()
+				end
+				continue
+			end
+
+			local essence = findHallowEssence()
+			if essence then
+				State.currentHoverMob = nil
+				showNotification(T("notifSystem"), T("notifEssence"))
+				local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if hum and essence.Parent ~= player.Character then hum:EquipTool(essence) end
+				flyToSync(POS.HALLOW_ALTAR, function() return State.isBonesFarming end, 2)
+				if not State.isBonesFarming then break end
+				local tWait = tick()
+				while State.isBonesFarming and tick() - tWait < 2.5 do
+					hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+					if hum and essence.Parent == player:FindFirstChild("Backpack") then hum:EquipTool(essence) end
+					if findMobBySubstring({"soul reaper"}) or not findHallowEssence() then break end
+					task.wait(0.2)
+				end
+				if State.isBonesFarming and not findMobBySubstring({"soul reaper"}) then
+					flyToSync(POS.SOUL_REAPER, function() return State.isBonesFarming end, 20)
+					task.wait(1.5)
+				end
+				continue
+			end
+
+			if tick() - lastBoneCheck >= 4 and tick() >= buyLockUntil then
+				lastBoneCheck = tick()
+				local ok, count, _, left = pcall(function()
+					return ReplicatedStorage.Remotes.CommF_:InvokeServer("Bones", "Check")
+				end)
+				if ok and type(count) == "number" and count >= 50 and type(left) == "number" and left > 0 then
+					pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("Bones", "Buy", 1, 1) end)
+					task.wait(0.25)
+					local ok2, _, _, left2 = pcall(function()
+						return ReplicatedStorage.Remotes.CommF_:InvokeServer("Bones", "Check")
+					end)
+					if ok2 and type(left2) == "number" and left2 < left then
+						showNotification(T("notifSystem"), T("notifBonesRoll"))
+					else
+						buyLockUntil = tick() + 15
+					end
+					continue
+				end
+			end
+
+			local mob = findNearestMobByTable(boneMobs)
+			State.currentHoverMob = mob
+			if mob and mob:FindFirstChild("HumanoidRootPart") then
+				local mRoot = mob.HumanoidRootPart
+				if (hrp.Position - mRoot.Position).Magnitude > 200 then
+					local dt = RunService.Heartbeat:Wait()
+					local goal = Vector3.new(mRoot.Position.X, mRoot.Position.Y + 15, mRoot.Position.Z)
+					local d = goal - hrp.Position
+					hrp.CFrame = CFrame.new(hrp.Position + d.Unit * math.min(d.Magnitude, MAX_FLIGHT_SPEED * dt))
+					hrp.AssemblyLinearVelocity = Vector3.zero
+				else
+					flyToTarget(mob, 15, true)
+					if tick() - lastAtk >= 0.1 then
+						lastAtk = tick()
+						performCategoryAttack(State.mainWeapon, mob, State.useSkillsWhenFarming)
+					end
+					RunService.Heartbeat:Wait()
+				end
+			else
+				State.currentHoverMob = nil
+				if (hrp.Position - POS.HAUNTED_CASTLE).Magnitude > 140 then
+					flyToSync(POS.HAUNTED_CASTLE, function() return State.isBonesFarming end, 25)
+				else
+					hrp.CFrame = CFrame.new(POS.HAUNTED_CASTLE + Vector3.new(0, 25, 0))
+					hrp.AssemblyLinearVelocity = Vector3.zero
+					task.wait(0.3)
+				end
+			end
+		end
+		State.isBonesFarming = false
+		State.currentHoverMob = nil
+		updateNoclipState()
+		disableShiftLockIfIdle()
+	end)
+end
+local function stopBonesFarm()
+	State.isBonesFarming = false
+	State.currentHoverMob = nil
+	stopFlight()
+	updateNoclipState()
+	disableShiftLockIfIdle()
+	showNotification(T("notifSystem"), T("notifBonesStop"))
+end
+
+-- === ФАРМ CAKE PRINCE / DOUGH KING ===
+local function setCakeStatus(txt)
+	State.cakeStatusText = txt
+	if UIRefs.cakeStatusLbl and UIRefs.cakeStatusLbl.Parent then
+		UIRefs.cakeStatusLbl.Text = txt
+	end
+end
+
+local function refreshCakeCountOnce()
+	local ok, res = pcall(function()
+		return ReplicatedStorage.Remotes.CommF_:InvokeServer("CakePrinceSpawner")
+	end)
+	if ok and res ~= nil then
+		if type(res) == "number" then
+			if res > 0 then
+				setCakeStatus(string.format(T("cakeRemainFmt"), res))
+				return res, tostring(res)
+			elseif res == 0 then
+				setCakeStatus(T("cakePortalOpen"))
+				return 0, "0"
+			end
+		end
+
+		local clean = tostring(res):gsub("<[^>]+>", " "):gsub(",", "")
+		local lower = clean:lower()
+		local rem = tonumber(lower:match("defeat%s+(%d+)"))
+			or tonumber(lower:match("(%d+)%s+more"))
+			or tonumber(lower:match("(%d+)%s+enem"))
+			or tonumber(lower:match("(%d+)%s+left"))
+			or tonumber(lower:match("(%d+)"))
+
+		if rem and rem > 0 then
+			setCakeStatus(string.format(T("cakeRemainFmt"), rem))
+			return rem, clean
+		elseif rem == 0 or ((lower:find("open") or lower:find("spawn")) and not lower:find("to open") and not lower:find("opens") and not lower:find("before")) then
+			setCakeStatus(T("cakePortalOpen"))
+			return 0, clean
+		end
+	end
+	setCakeStatus(T("cakeUnknown"))
+	return nil, nil
+end
+
+local function findCakePortalParts()
+	local found = {}
+	local ok, parts = pcall(function()
+		return Workspace:GetPartBoundsInRadius(POS.CAKE_PORTAL, 85)
+	end)
+	if ok and type(parts) == "table" then
+		for _, obj in ipairs(parts) do
+			if obj:IsA("BasePart") then
+				local hasTouch = obj:FindFirstChildOfClass("TouchTransmitter") ~= nil
+				local ln = obj.Name:lower()
+				local pn = (obj.Parent and obj.Parent.Name:lower()) or ""
+				if hasTouch or ln:find("portal") or pn:find("portal") then
+					table.insert(found, obj)
+				end
+			end
+		end
+	end
+	table.sort(found, function(a, b)
+		return (a.Position - POS.CAKE_PORTAL).Magnitude < (b.Position - POS.CAKE_PORTAL).Magnitude
+	end)
+	return found
+end
+
+local function enterCakePortal()
+	local portalParts = findCakePortalParts()
+	local targetPos = (#portalParts > 0 and portalParts[1].Position) or POS.CAKE_PORTAL
+	if not flyToSync(targetPos, function() return State.isCakeFarming end, 0) then return end
+
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+
+	if #portalParts == 0 then
+		portalParts = findCakePortalParts()
+	end
+
+	if #portalParts > 0 then
+		for _, pPart in ipairs(portalParts) do
+			if not State.isCakeFarming then return end
+			hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not hrp then return end
+			if firetouchinterest then
+				pcall(function()
+					firetouchinterest(hrp, pPart, 0)
+					task.wait(0.05)
+					firetouchinterest(hrp, pPart, 1)
+				end)
+			end
+			-- Физически вжимаемся прямо в центр портала
+			local dirs = { Vector3.zero, Vector3.new(0, 0, 1.5), Vector3.new(0, 0, -1.5), Vector3.new(1.5, 0, 0), Vector3.new(-1.5, 0, 0) }
+			for _, off in ipairs(dirs) do
+				if not State.isCakeFarming then return end
+				hrp.CFrame = CFrame.new(pPart.Position + off)
+				hrp.AssemblyLinearVelocity = Vector3.zero
+				RunService.Heartbeat:Wait()
+				if findMobBySubstring({"cake prince", "dough king"}) or (hrp.Position - POS.CAKE_PORTAL).Magnitude > 150 then
+					return
+				end
+			end
+		end
+	else
+		-- Если парт не нашелся по имени — плотно прижимаемся к точке портала с микро-сдвигами
+		local dirs = { Vector3.zero, Vector3.new(0, -1, 0), Vector3.new(0, 0, 3), Vector3.new(0, 0, -3), Vector3.new(3, 0, 0), Vector3.new(-3, 0, 0) }
+		for _, off in ipairs(dirs) do
+			if not State.isCakeFarming then return end
+			hrp.CFrame = CFrame.new(POS.CAKE_PORTAL + off)
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			task.wait(0.1)
+			if findMobBySubstring({"cake prince", "dough king"}) or (hrp.Position - POS.CAKE_PORTAL).Magnitude > 150 then
+				return
+			end
+		end
+	end
+end
+
+local function startCakeFarm()
+	if State.isCakeFarming then return end
+	State.isCakeFarming = true
+	setNoclip(true)
+	resetMousePauseOnStart()
+	showNotification(T("notifSystem"), T("notifCakeStart"))
+
+	local cakeMobs = {["Cookie Crafter"]=true, ["Cake Guard"]=true, ["Baking Staff"]=true, ["Head Baker"]=true}
+	task.spawn(function()
+		local lastCheck, lastAtk = 0, 0
+		while State.isCakeFarming do
+			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not hrp then task.wait(0.2) continue end
+
+			local boss = findMobBySubstring({"cake prince", "dough king"})
+			if boss and boss:FindFirstChild("HumanoidRootPart") then
+				setCakeStatus(T("cakeBossActive"))
+				State.currentHoverMob = boss
+				local bRoot = boss.HumanoidRootPart
+				if (hrp.Position - bRoot.Position).Magnitude > 220 then
+					flyToSync(bRoot.Position, function() return State.isCakeFarming and boss.Parent ~= nil end, 15)
+				else
+					flyToTarget(boss, 15, true)
+					if tick() - lastAtk >= 0.1 then
+						lastAtk = tick()
+						performCategoryAttack(State.mainWeapon, boss, State.useSkillsWhenFarming)
+					end
+					RunService.Heartbeat:Wait()
+				end
+				continue
+			end
+
+			if tick() - lastCheck >= 2.5 then
+				lastCheck = tick()
+				local rem = refreshCakeCountOnce()
+				if rem == 0 then
+					showNotification(T("notifSystem"), T("notifCakePortal"))
+					pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("CakePrinceSpawner", true) end)
+					task.wait(0.35)
+					enterCakePortal()
+					task.wait(1.2)
+					continue
+				end
+			end
+
+			local mob = findNearestMobByTable(cakeMobs)
+			State.currentHoverMob = mob
+			if mob and mob:FindFirstChild("HumanoidRootPart") then
+				local mRoot = mob.HumanoidRootPart
+				if (hrp.Position - mRoot.Position).Magnitude > 200 then
+					local dt = RunService.Heartbeat:Wait()
+					local goal = Vector3.new(mRoot.Position.X, mRoot.Position.Y + 15, mRoot.Position.Z)
+					local d = goal - hrp.Position
+					hrp.CFrame = CFrame.new(hrp.Position + d.Unit * math.min(d.Magnitude, MAX_FLIGHT_SPEED * dt))
+					hrp.AssemblyLinearVelocity = Vector3.zero
+				else
+					flyToTarget(mob, 15, true)
+					if tick() - lastAtk >= 0.1 then
+						lastAtk = tick()
+						performCategoryAttack(State.mainWeapon, mob, State.useSkillsWhenFarming)
+					end
+					RunService.Heartbeat:Wait()
+				end
+			else
+				State.currentHoverMob = nil
+				if (hrp.Position - POS.CAKE_ISLAND).Magnitude > 180 then
+					flyToSync(POS.CAKE_ISLAND, function() return State.isCakeFarming end, 25)
+				else
+					hrp.CFrame = CFrame.new(POS.CAKE_ISLAND + Vector3.new(0, 25, 0))
+					hrp.AssemblyLinearVelocity = Vector3.zero
+					task.wait(0.3)
+				end
+			end
+		end
+		State.isCakeFarming = false
+		State.currentHoverMob = nil
+		updateNoclipState()
+		disableShiftLockIfIdle()
+	end)
+end
+local function stopCakeFarm()
+	State.isCakeFarming = false
+	State.currentHoverMob = nil
+	stopFlight()
+	updateNoclipState()
+	disableShiftLockIfIdle()
+	showNotification(T("notifSystem"), T("notifCakeStop"))
+end
+
+-- === АВТО РЕЙДЫ (UI-ПОДТВЕРЖДЕНИЕ ОСТРОВОВ + ЧИП + КНОПКА M4) ===
+local function isRaidActiveUI()
+	local active = false
+	pcall(function()
+		local main = player.PlayerGui:FindFirstChild("Main")
+		if not main then return end
+		local t1 = main:FindFirstChild("Timer")
+		if t1 and t1:IsA("GuiObject") and t1.Visible then active = true return end
+		local top = main:FindFirstChild("TopHUDList")
+		local rt = top and top:FindFirstChild("RaidTimer")
+		if rt and rt:IsA("GuiObject") and rt.Visible then active = true end
+	end)
+	return active
+end
+
+local function isVisibleInTree(obj, stopAt)
+	local cur = obj
+	while cur and cur ~= stopAt do
+		if cur:IsA("GuiObject") and not cur.Visible then
+			return false
+		end
+		cur = cur.Parent
+	end
+	return true
+end
+
+local function getIslandCenter(isl)
+	if isl:FindFirstChild("Model") and isl.Model:IsA("Model") and isl.Model.PrimaryPart then
+		return isl.Model.PrimaryPart.Position
+	elseif isl:IsA("Model") and isl.PrimaryPart then
+		return isl.PrimaryPart.Position
+	end
+	for _, o in ipairs(isl:GetDescendants()) do
+		if o:IsA("BasePart") then return o.Position end
+	end
+	return nil
+end
+
+local function hasMobsNearPos(pos, radius)
+	local enemies = Workspace:FindFirstChild("Enemies")
+	if not (enemies and pos) then return false end
+	for _, e in ipairs(enemies:GetChildren()) do
+		local hum = e:FindFirstChild("Humanoid")
+		local er = e:FindFirstChild("HumanoidRootPart")
+		if hum and hum.Health > 0 and er and (er.Position - pos).Magnitude <= (radius or 1500) then
+			return true
+		end
+	end
+	return false
+end
+
+local function getNearbyRaidIslands(refPos)
+	local rm = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("RaidMap")
+	if not (rm and refPos) then return {} end
+	local list = {}
+	for _, c in ipairs(rm:GetChildren()) do
+		local center = getIslandCenter(c)
+		if center and (center - refPos).Magnitude <= 5000 then
+			local n = tonumber(string.match(c.Name, "RaidIsland(%d+)")) or 99
+			table.insert(list, { obj = c, num = n, pos = center, name = c.Name })
+		end
+	end
+	table.sort(list, function(a, b) return a.num < b.num end)
+	return list
+end
+
+local function findMicrochip(unequipIfHeld)
+	local char = player.Character
+	local bp = player:FindFirstChild("Backpack")
+	local found = nil
+	for _, container in ipairs({char, bp}) do
+		if container then
+			for _, item in ipairs(container:GetChildren()) do
+				if item:IsA("Tool") and item.Name:lower():find("microchip") then
+					found = item
+					break
+				end
+			end
+		end
+		if found then break end
+	end
+	if found and unequipIfHeld and char and found.Parent == char then
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then hum:UnequipTools() end
+		task.wait(0.15)
+	end
+	return found
+end
+
+local function findCommonFruitInInventory()
+	for _, container in ipairs({player:FindFirstChild("Backpack"), player.Character}) do
+		if container then
+			for _, item in ipairs(container:GetChildren()) do
+				if item:IsA("Tool") then
+					local ln = item.Name:lower()
+					for _, fid in ipairs(COMMON_FRUITS) do
+						local word = fid:match("^[^%-]+"):lower()
+						if ln:find(word, 1, true) and ln:find("fruit") then
+							return item
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function ensureRaidChip()
+	if findMicrochip(true) then return true end
+	local theme = State.selectedRaidTheme
+	if not theme then return false end
+
+	showNotification(T("notifRaid"), T("notifRaidBuy") .. theme)
+	if not flyToSync(POS.SCIENTIST, function() return State.isAutoRaiding end, 3) then return false end
+	task.wait(0.25)
+
+	pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("RaidsNpc", "Select", theme) end)
+	task.wait(0.45)
+	if findMicrochip(true) then return true end
+
+	if not State.useInventoryFruitForRaid then
+		return false
+	end
+
+	local fruitTool = findCommonFruitInInventory()
+	if not fruitTool then
+		for _, fid in ipairs(COMMON_FRUITS) do
+			if not State.isAutoRaiding then return false end
+			pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("LoadFruit", fid) end)
+			task.wait(0.25)
+			fruitTool = findCommonFruitInInventory()
+			if fruitTool then break end
+		end
+	end
+
+	if fruitTool then
+		pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("RaidsNpc", "Select", theme) end)
+		task.wait(0.4)
+		if findMicrochip(true) then return true end
+
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum and fruitTool.Parent ~= player.Character then
+			hum:EquipTool(fruitTool)
+			task.wait(0.25)
+		end
+		pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("RaidsNpc", "Select", theme) end)
+		task.wait(0.45)
+		if findMicrochip(true) then return true end
+	end
+
+	return false
+end
+
+local function physicalClickPart(part)
+	local cam = Workspace.CurrentCamera
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not (cam and part and hrp) then return end
+
+	local wasMainVis = UIRefs.mainFrame and UIRefs.mainFrame.Visible
+	local wasMinVis = UIRefs.minFrame and UIRefs.minFrame.Visible
+	if UIRefs.mainFrame then UIRefs.mainFrame.Visible = false end
+	if UIRefs.minFrame then UIRefs.minFrame.Visible = false end
+
+	local oldType = cam.CameraType
+	local oldCF = cam.CFrame
+	pcall(function()
+		local dir = (hrp.Position - part.Position)
+		if dir.Magnitude < 0.5 then dir = Vector3.new(0, 0, 5) end
+		local camPos = part.Position + dir.Unit * 4.5
+		cam.CameraType = Enum.CameraType.Scriptable
+		cam.CFrame = CFrame.lookAt(camPos, part.Position)
+		task.wait(0.15)
+		local vp, onScreen = cam:WorldToViewportPoint(part.Position)
+		if onScreen then
+			moveScriptMouseTo(vp.X, vp.Y)
+			task.wait(0.15)
+			VirtualInputManager:SendMouseButtonEvent(vp.X, vp.Y, 0, true, game, 0)
+			task.wait(0.1)
+			VirtualInputManager:SendMouseButtonEvent(vp.X, vp.Y, 0, false, game, 0)
+			task.wait(0.1)
+		end
+	end)
+
+	cam.CameraType = oldType
+	cam.CFrame = oldCF
+	if UIRefs.mainFrame and UIRefs.mainFrame.Parent then UIRefs.mainFrame.Visible = wasMainVis end
+	if UIRefs.minFrame and UIRefs.minFrame.Parent then UIRefs.minFrame.Visible = wasMinVis end
+end
+
+local function clickRaidStartButton()
+	if not findMicrochip(true) then return false end
+	pcall(function() player:RequestStreamAroundAsync(POS.BOAT_CASTLE) end)
+	local bc = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("Boat Castle")
+	if not bc then
+		flyToSync(POS.BOAT_CASTLE, function() return State.isAutoRaiding end, 5)
+		bc = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("Boat Castle")
+	end
+	if not bc then return false end
+
+	local buttons = {}
+	for _, summon in ipairs(bc:GetChildren()) do
+		if summon.Name:lower():find("raidsummon") then
+			local btn = summon:FindFirstChild("Button")
+			local mainPart = btn and btn:FindFirstChild("Main")
+			local mr = summon:FindFirstChild("MainRaid")
+			local mrColor = mr and mr:FindFirstChild("Color")
+			if mainPart then
+				table.insert(buttons, { part = mainPart, frontPos = mrColor and mrColor.Position or nil })
+			end
+		end
+	end
+
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if hrp then
+		table.sort(buttons, function(a, b)
+			return (a.part.Position - hrp.Position).Magnitude < (b.part.Position - hrp.Position).Magnitude
+		end)
+	end
+
+	for _, b in ipairs(buttons) do
+		if not State.isAutoRaiding then return false end
+		showNotification(T("notifRaid"), T("notifRaidLaunch"))
+
+		local standPos = b.part.Position + Vector3.new(0, 0, 6)
+		if b.frontPos then
+			local d = (b.frontPos - b.part.Position)
+			if d.Magnitude > 1 then
+				standPos = b.part.Position + d.Unit * 6
+			end
+		end
+
+		if not flyToSync(standPos, function() return State.isAutoRaiding end, 0) then return false end
+		findMicrochip(true)
+		task.wait(0.25)
+
+		for _ = 1, 3 do
+			if not State.isAutoRaiding then return false end
+			physicalClickPart(b.part)
+			task.wait(0.75)
+			if (not findMicrochip(false)) or isRaidActiveUI() then
+				break
+			end
+		end
+
+		if (not findMicrochip(false)) or isRaidActiveUI() then
+			showNotification(T("notifRaid"), T("notifRaidWaitTp"))
+			local t0 = tick()
+			while State.isAutoRaiding and tick() - t0 < 20 do
+				hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if hrp and #getNearbyRaidIslands(hrp.Position) > 0 then
+					return true
+				end
+				task.wait(0.3)
+			end
+			return true
+		end
+	end
+	return false
 end
 
 local function startAutoRaid()
+	if State.isAutoRaiding then return end
+	if not State.selectedRaidTheme then
+		showNotification(T("notifError"), T("noRaidSelected"))
+		return
+	end
 	State.isAutoRaiding = true
 	setNoclip(true)
 	showNotification(T("notifSystem"), T("notifRaidStart"))
+
+	local raidClearedNum = 0
+	local notifConns = {}
+	local hookedLabels = {}
+
+	local notifStack = nil
+	pcall(function()
+		notifStack = player.PlayerGui:WaitForChild("Notifications"):WaitForChild("NotificationStack")
+	end)
+
+	local function checkClearedLabel(obj)
+		if obj and obj:IsA("TextLabel") and notifStack and isVisibleInTree(obj, notifStack) then
+			local clean = obj.Text:gsub("<[^>]+>", "")
+			local n = tonumber(clean:match("Island%s+#(%d+)%s+cleared"))
+			if n and n > raidClearedNum then
+				raidClearedNum = n
+			end
+		end
+	end
+
+	local function hookNotifObj(d)
+		if hookedLabels[d] then return end
+		hookedLabels[d] = true
+		if d:IsA("TextLabel") then
+			table.insert(notifConns, d:GetPropertyChangedSignal("Text"):Connect(function() checkClearedLabel(d) end))
+			table.insert(notifConns, d:GetPropertyChangedSignal("Visible"):Connect(function() checkClearedLabel(d) end))
+		elseif d:IsA("GuiObject") then
+			table.insert(notifConns, d:GetPropertyChangedSignal("Visible"):Connect(function()
+				for _, ch in ipairs(d:GetDescendants()) do checkClearedLabel(ch) end
+			end))
+		end
+	end
+
+	if notifStack then
+		for _, d in ipairs(notifStack:GetDescendants()) do
+			hookNotifObj(d)
+		end
+		table.insert(notifConns, notifStack.DescendantAdded:Connect(function(d)
+			hookNotifObj(d)
+			checkClearedLabel(d)
+		end))
+	end
+
 	task.spawn(function()
 		while State.isAutoRaiding do
 			pcall(function()
+				local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				local rm = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("RaidMap")
-				if rm then for _, o in ipairs(rm:GetDescendants()) do if o:IsA("BasePart") and (o.Name:lower():find("lava") or o.Name:lower():find("magma")) then o:Destroy() end end end
-			end)
-			task.wait(10)
-		end
-	end)
-	task.spawn(function()
-		while State.isAutoRaiding do
-			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-			if not hrp then task.wait(1) continue end
-			local curNum, curPos = getCurrentRaidIsland()
-			if not curPos or curNum == 0 then
-				local startPos = Vector3.new(-5005.37, 315.21, -2820.61)
-				if (hrp.Position - startPos).Magnitude > 200 then
-					local arrived = false
-					flyTo(startPos, function() arrived = true end)
-					local t = 0
-					while not arrived and State.isAutoRaiding and t < 15 do
-						task.wait(0.5) t += 0.5
-						local _, cp = getCurrentRaidIsland()
-						if cp and (hrp.Position - cp).Magnitude < 10000 then stopFlight() break end
-					end
-				end
-				task.wait(1) continue
-			end
-			local function hasIslandMobs()
-				if not Workspace:FindFirstChild("Enemies") then return false end
-				for _, e in ipairs(Workspace.Enemies:GetChildren()) do
-					if e:FindFirstChild("Humanoid") and e.Humanoid.Health > 0 and e:FindFirstChild("HumanoidRootPart") and (e.HumanoidRootPart.Position - curPos).Magnitude < 2000 then return true end
-				end
-				return false
-			end
-			if not hasIslandMobs() then
-				task.wait(3)
-				if not hasIslandMobs() then
-					if curNum >= 5 then
-						showNotification(T("notifRaid"), T("notifRaidDone"))
-						State.isAutoRaiding = false
-						stopRaidHover()
-						updateNoclipState()
-						if UIRefs.toggleUpdaters.autoRaid then UIRefs.toggleUpdaters.autoRaid(false) end
-						saveConfig()
-						break
-					else
-						showNotification(T("notifRaid"), curNum .. T("notifIslandCleared")) stopRaidHover()
-						hrp.CFrame = CFrame.new(curPos.X, curPos.Y + 50, curPos.Z) task.wait(2)
-						local nextNum, nextPos = getCurrentRaidIsland()
-						if nextNum > curNum and nextPos then
-							showNotification(T("notifRaid"), T("notifFlyingIsland") .. nextNum)
-							local arrived = false
-							flyTo(Vector3.new(nextPos.X, nextPos.Y + 50, nextPos.Z), function() arrived = true end)
-							repeat task.wait() until arrived or not State.isAutoRaiding
-							if not State.isAutoRaiding then break end
-							task.wait(1.5) startRaidHover()
+				if rm and hrp then
+					for _, o in ipairs(rm:GetDescendants()) do
+						if o:IsA("BasePart") and (o.Name:lower():find("lava") or o.Name:lower():find("magma")) and (o.Position - hrp.Position).Magnitude <= 5000 then
+							o:Destroy()
 						end
 					end
-				else if not State.raidHoverActive and State.isAutoRaiding then startRaidHover() end task.wait(1) end
-			else if not State.raidHoverActive and State.isAutoRaiding then startRaidHover() end task.wait(1) end
+				end
+			end)
+			task.wait(8)
 		end
+	end)
+
+	task.spawn(function()
+		local currentIslandNum = 0
+		local noMobAtCurrentSince = nil
+
+		while State.isAutoRaiding do
+			if notifStack then
+				for _, d in ipairs(notifStack:GetDescendants()) do
+					checkClearedLabel(d)
+				end
+			end
+
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not (hrp and hum and hum.Health > 0) then
+				stopRaidHover()
+				task.wait(0.5)
+				continue
+			end
+
+			local nearby = getNearbyRaidIslands(hrp.Position)
+			if #nearby == 0 then
+				stopRaidHover()
+				if currentIslandNum > 0 then
+					showNotification(T("notifRaid"), T("notifRaidDone"))
+				end
+				currentIslandNum = 0
+				raidClearedNum = 0
+				noMobAtCurrentSince = nil
+
+				if isRaidActiveUI() then
+					task.wait(0.5)
+					continue
+				end
+
+				if (hrp.Position - POS.BOAT_CASTLE).Magnitude > 1500 then
+					if not flyToSync(POS.SCIENTIST, function() return State.isAutoRaiding end, 5) then continue end
+				end
+
+				if not ensureRaidChip() then
+					showNotification(T("notifError"), T("notifRaidNoChip"))
+					State.isAutoRaiding = false
+					if UIRefs.toggleUpdaters.autoRaid then UIRefs.toggleUpdaters.autoRaid(false) end
+					saveConfig()
+					break
+				end
+
+				if not clickRaidStartButton() then
+					task.wait(2)
+				end
+				continue
+			end
+
+			if currentIslandNum == 0 then
+				local closest, bestDist = nearby[1], math.huge
+				for _, isl in ipairs(nearby) do
+					local d = (isl.pos - hrp.Position).Magnitude
+					if d < bestDist then bestDist = d closest = isl end
+				end
+				currentIslandNum = closest.num
+				noMobAtCurrentSince = nil
+			end
+
+			local curIsl = nil
+			local nextIsl = nil
+			for _, isl in ipairs(nearby) do
+				if isl.num == currentIslandNum then
+					curIsl = isl
+				elseif isl.num > currentIslandNum and not nextIsl then
+					nextIsl = isl
+				end
+			end
+			if not curIsl and nextIsl then
+				curIsl = nextIsl
+				currentIslandNum = nextIsl.num
+				nextIsl = nil
+				for _, isl in ipairs(nearby) do
+					if isl.num > currentIslandNum then nextIsl = isl break end
+				end
+			end
+			if not curIsl then
+				task.wait(0.5)
+				continue
+			end
+
+			if raidClearedNum >= currentIslandNum then
+				stopRaidHover()
+				noMobAtCurrentSince = nil
+				if nextIsl then
+					showNotification(T("notifRaid"), tostring(currentIslandNum) .. T("notifIslandCleared"))
+					currentIslandNum = nextIsl.num
+					showNotification(T("notifRaid"), T("notifFlyingIsland") .. tostring(currentIslandNum ~= 99 and currentIslandNum or nextIsl.name))
+					flyToSync(nextIsl.pos, function() return State.isAutoRaiding end, 45)
+					task.wait(0.4)
+				else
+					task.wait(0.5)
+				end
+				continue
+			end
+
+			if (hrp.Position - curIsl.pos).Magnitude > 900 then
+				stopRaidHover()
+				flyToSync(curIsl.pos, function() return State.isAutoRaiding end, 45)
+				task.wait(0.3)
+				continue
+			end
+
+			if hasMobsNearPos(curIsl.pos, 1500) then
+				noMobAtCurrentSince = nil
+				if not State.raidHoverActive and State.isAutoRaiding then
+					startRaidHover()
+				end
+				task.wait(0.35)
+			else
+				if nextIsl then
+					if not noMobAtCurrentSince then noMobAtCurrentSince = tick() end
+					if tick() - noMobAtCurrentSince >= 6 then
+						stopRaidHover()
+						currentIslandNum = nextIsl.num
+						noMobAtCurrentSince = nil
+						showNotification(T("notifRaid"), T("notifFlyingIsland") .. tostring(currentIslandNum ~= 99 and currentIslandNum or nextIsl.name))
+						flyToSync(nextIsl.pos, function() return State.isAutoRaiding end, 45)
+					end
+				else
+					noMobAtCurrentSince = nil
+				end
+				task.wait(0.4)
+			end
+		end
+
+		for _, c in ipairs(notifConns) do pcall(function() c:Disconnect() end) end
+		stopRaidHover()
 		updateNoclipState()
 	end)
 end
@@ -1429,6 +2419,8 @@ local function exitPvpDefense()
 		if snap.isFrozen then State.isFrozen = true freezePlayer() end
 		if snap.isQuestFarming then startQuestFarm() end
 		if snap.isMaterialFarming and State.selectedMaterialType then startMaterialsFarm(State.selectedMaterialType) end
+		if snap.isBonesFarming then startBonesFarm() end
+		if snap.isCakeFarming then startCakeFarm() end
 		if snap.isAutoRaiding then startAutoRaid() end
 		if snap.masteryFarmActive then startMasteryFarm()
 		elseif snap.mobFarmAboveActive then startMobFarmAbove()
@@ -1452,6 +2444,8 @@ local function enterPvpDefense(attackerPlayer)
 		isFrozen = State.isFrozen,
 		isQuestFarming = State.isQuestFarming,
 		isMaterialFarming = State.isMaterialFarming,
+		isBonesFarming = State.isBonesFarming,
+		isCakeFarming = State.isCakeFarming,
 		isAutoRaiding = State.isAutoRaiding,
 		mobFarmAboveActive = State.mobFarmAboveActive,
 		mobFarmBelowActive = State.mobFarmBelowActive,
@@ -1465,6 +2459,8 @@ local function enterPvpDefense(attackerPlayer)
 
 	if State.isQuestFarming then stopQuestFarm() end
 	if State.isMaterialFarming then stopMaterialsFarm() end
+	if State.isBonesFarming then stopBonesFarm() end
+	if State.isCakeFarming then stopCakeFarm() end
 	if State.isAutoRaiding then stopAutoRaid() end
 	stopAllMobHoverModes(nil)
 	if State.isFrozen then State.isFrozen = false unfreezePlayer() end
@@ -1535,10 +2531,13 @@ local function enterPvpDefense(attackerPlayer)
 	end)
 end
 
-local function hookCharacterForPvp(char)
+local function onCharacterAdded(char)
 	if not char then return end
 	local hum = char:WaitForChild("Humanoid", 10)
 	if not hum then return end
+	hum.Died:Connect(function()
+		stopFlight()
+	end)
 	local lastHp = hum.Health
 	hum.HealthChanged:Connect(function(newHp)
 		if newHp < lastHp and State.autoPvpEnabled then
@@ -1557,9 +2556,29 @@ local function hookCharacterForPvp(char)
 		end
 		lastHp = newHp
 	end)
+	if State.autoHakiEnabled then
+		task.spawn(function()
+			task.wait(0.8)
+			ensureHakiEnabled()
+		end)
+	end
 end
-if player.Character then task.spawn(hookCharacterForPvp, player.Character) end
-player.CharacterAdded:Connect(hookCharacterForPvp)
+if player.Character then task.spawn(onCharacterAdded, player.Character) end
+player.CharacterAdded:Connect(onCharacterAdded)
+player.CharacterRemoving:Connect(stopFlight)
+
+task.spawn(function()
+	while true do
+		task.wait(1.0)
+		if State.autoHakiEnabled and not State.isPressingSkill and not PvpState.active then
+			local c = player.Character
+			local h = c and c:FindFirstChildOfClass("Humanoid")
+			if h and h.Health > 0 and not isHakiEnabled() then
+				ensureHakiEnabled()
+			end
+		end
+	end
+end)
 
 -- === UI ===
 local function createToggleSwitch(parent, label, initialEnabled, onToggle)
@@ -1585,6 +2604,65 @@ local function createToggleSwitch(parent, label, initialEnabled, onToggle)
 		end
 	end)
 	return sw, function(s) isEnabled = s upd() end
+end
+
+local function createDropdownToggleRow(parent, labelText, btnText, initialEnabled, yPos, onBtnClick, onToggle)
+	local row = mk("Frame", {Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,yPos), BackgroundColor3=Color3.fromRGB(60,60,80), BorderSizePixel=0}, parent)
+	mk("UICorner", {CornerRadius=UDim.new(0,9)}, row)
+	mk("TextLabel", {Text=labelText, Size=UDim2.new(0,210,1,0), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21, TextXAlignment=Enum.TextXAlignment.Left}, row)
+	local btn = mk("TextButton", {Text=btnText, Size=UDim2.new(1,-310,0,34), Position=UDim2.new(0,230,0.5,-17), BackgroundColor3=Color3.fromRGB(78,84,112), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=18, TextTruncate=Enum.TextTruncate.AtEnd}, row)
+	mk("UICorner", {CornerRadius=UDim.new(0,7)}, btn)
+	btn.MouseButton1Click:Connect(onBtnClick)
+
+	local bg = mk("Frame", {Size=UDim2.new(0,60,0,30), Position=UDim2.new(1,-67.5,0.5,-15), BackgroundColor3=Color3.fromRGB(80,80,90), BorderSizePixel=0}, row)
+	mk("UICorner", {CornerRadius=UDim.new(0,15)}, bg)
+	local knob = mk("Frame", {Size=UDim2.new(0,24,0,24), BackgroundColor3=Color3.fromRGB(255,255,255), BorderSizePixel=0}, bg)
+	mk("UICorner", {CornerRadius=UDim.new(0,12)}, knob)
+	local isEn = initialEnabled
+	local function upd()
+		bg.BackgroundColor3 = isEn and Color3.fromRGB(50,100,255) or Color3.fromRGB(80,80,90)
+		knob.BackgroundColor3 = isEn and Color3.fromRGB(255,255,255) or Color3.fromRGB(200,200,200)
+		knob.Position = isEn and UDim2.new(1,-27,0.5,-12) or UDim2.new(0,3,0.5,-12)
+	end
+	upd()
+	row.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			local mx = inp.Position.X
+			if mx >= btn.AbsolutePosition.X and mx <= btn.AbsolutePosition.X + btn.AbsoluteSize.X then return end
+			isEn = not isEn upd()
+			onToggle(isEn, function(fs) isEn = fs upd() end)
+			saveConfig()
+		end
+	end)
+	return btn, function(s) isEn = s upd() end
+end
+
+local function createStatusToggleRow(parent, labelText, statusText, initialEnabled, yPos, onToggle)
+	local row = mk("Frame", {Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,yPos), BackgroundColor3=Color3.fromRGB(60,60,80), BorderSizePixel=0}, parent)
+	mk("UICorner", {CornerRadius=UDim.new(0,9)}, row)
+	mk("TextLabel", {Text=labelText, Size=UDim2.new(0,210,1,0), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21, TextXAlignment=Enum.TextXAlignment.Left}, row)
+	local statusLbl = mk("TextLabel", {Text=statusText, Size=UDim2.new(1,-310,0,34), Position=UDim2.new(0,230,0.5,-17), BackgroundColor3=Color3.fromRGB(46,50,70), TextColor3=Color3.fromRGB(255,230,150), Font=Enum.Font.GothamBold, TextSize=18, TextTruncate=Enum.TextTruncate.AtEnd}, row)
+	mk("UICorner", {CornerRadius=UDim.new(0,7)}, statusLbl)
+
+	local bg = mk("Frame", {Size=UDim2.new(0,60,0,30), Position=UDim2.new(1,-67.5,0.5,-15), BackgroundColor3=Color3.fromRGB(80,80,90), BorderSizePixel=0}, row)
+	mk("UICorner", {CornerRadius=UDim.new(0,15)}, bg)
+	local knob = mk("Frame", {Size=UDim2.new(0,24,0,24), BackgroundColor3=Color3.fromRGB(255,255,255), BorderSizePixel=0}, bg)
+	mk("UICorner", {CornerRadius=UDim.new(0,12)}, knob)
+	local isEn = initialEnabled
+	local function upd()
+		bg.BackgroundColor3 = isEn and Color3.fromRGB(50,100,255) or Color3.fromRGB(80,80,90)
+		knob.BackgroundColor3 = isEn and Color3.fromRGB(255,255,255) or Color3.fromRGB(200,200,200)
+		knob.Position = isEn and UDim2.new(1,-27,0.5,-12) or UDim2.new(0,3,0.5,-12)
+	end
+	upd()
+	row.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+			isEn = not isEn upd()
+			onToggle(isEn, function(fs) isEn = fs upd() end)
+			saveConfig()
+		end
+	end)
+	return statusLbl, function(s) isEn = s upd() end
 end
 
 local function createCategorySelector(parent, titleText, initialCat, yPos, onSelect)
@@ -1677,7 +2755,10 @@ local function createMaterialWindow()
 	UIRefs.materialWindow = mw
 	local f = mk("Frame", {Size=UDim2.new(0,300,0,399), Position=UDim2.new(0.5,-150,0.5,-199.5), BackgroundColor3=Color3.fromRGB(30,30,40), BorderSizePixel=0, Active=true, Draggable=true}, mw)
 	mk("UICorner", {CornerRadius=UDim.new(0,12)}, f)
-	mk("TextLabel", {Text=T("materialWindowTitle"), Size=UDim2.new(1,0,0,45), BackgroundTransparency=1, TextColor3=Color3.fromRGB(220,220,255), Font=Enum.Font.GothamBold, TextSize=19.5}, f)
+	mk("TextLabel", {Text=T("materialWindowTitle"), Size=UDim2.new(1,-45,0,45), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(220,220,255), Font=Enum.Font.GothamBold, TextSize=19.5, TextXAlignment=Enum.TextXAlignment.Left}, f)
+	local xBtn = mk("TextButton", {Text="X", Size=UDim2.new(0,34,0,34), Position=UDim2.new(1,-40,0,5.5), BackgroundColor3=Color3.fromRGB(160,50,60), TextColor3=Color3.fromRGB(255,255,255), Font=Enum.Font.GothamBold, TextSize=18}, f)
+	mk("UICorner", {CornerRadius=UDim.new(0,7)}, xBtn)
+	xBtn.MouseButton1Click:Connect(function() mw:Destroy() UIRefs.materialWindow=nil end)
 	local scr = mk("ScrollingFrame", {Size=UDim2.new(1,-15,1,-52.5), Position=UDim2.new(0,7.5,0,45), CanvasSize=UDim2.new(0,0,0,0), ScrollBarThickness=6, BackgroundTransparency=1}, f)
 	local y = 0
 	for mn, _ in pairs(MATERIALS) do
@@ -1691,6 +2772,35 @@ local function createMaterialWindow()
 			end
 			mw:Destroy()
 			UIRefs.materialWindow = nil
+		end)
+		y += 52.5
+	end
+	scr.CanvasSize = UDim2.new(0,0,0,y)
+end
+
+local function createRaidWindow()
+	if UIRefs.raidWindow then UIRefs.raidWindow:Destroy() UIRefs.raidWindow = nil return end
+	local rw = mk("ScreenGui", {Name="RaidSelector", ResetOnSpawn=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling}, player:WaitForChild("PlayerGui"))
+	UIRefs.raidWindow = rw
+	local f = mk("Frame", {Size=UDim2.new(0,300,0,399), Position=UDim2.new(0.5,-150,0.5,-199.5), BackgroundColor3=Color3.fromRGB(30,30,40), BorderSizePixel=0, Active=true, Draggable=true}, rw)
+	mk("UICorner", {CornerRadius=UDim.new(0,12)}, f)
+	mk("TextLabel", {Text=T("raidWindowTitle"), Size=UDim2.new(1,-45,0,45), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(220,220,255), Font=Enum.Font.GothamBold, TextSize=19.5, TextXAlignment=Enum.TextXAlignment.Left}, f)
+	local xBtn = mk("TextButton", {Text="X", Size=UDim2.new(0,34,0,34), Position=UDim2.new(1,-40,0,5.5), BackgroundColor3=Color3.fromRGB(160,50,60), TextColor3=Color3.fromRGB(255,255,255), Font=Enum.Font.GothamBold, TextSize=18}, f)
+	mk("UICorner", {CornerRadius=UDim.new(0,7)}, xBtn)
+	xBtn.MouseButton1Click:Connect(function() rw:Destroy() UIRefs.raidWindow=nil end)
+	local scr = mk("ScrollingFrame", {Size=UDim2.new(1,-15,1,-52.5), Position=UDim2.new(0,7.5,0,45), CanvasSize=UDim2.new(0,0,0,0), ScrollBarThickness=6, BackgroundTransparency=1}, f)
+	local y = 0
+	for _, theme in ipairs(RAID_THEMES) do
+		local b = mk("TextButton", {Text=theme, Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,y), BackgroundColor3=Color3.fromRGB(60,60,80), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=19.5}, scr)
+		mk("UICorner", {CornerRadius=UDim.new(0,9)}, b)
+		b.MouseButton1Click:Connect(function()
+			State.selectedRaidTheme = theme
+			saveConfig()
+			if UIRefs.raidBtn and UIRefs.raidBtn.Parent then
+				UIRefs.raidBtn.Text = theme
+			end
+			rw:Destroy()
+			UIRefs.raidWindow = nil
 		end)
 		y += 52.5
 	end
@@ -1814,7 +2924,9 @@ local function applyPendingToggles()
 	if pendingToggles.stickToPlayerActive then startStickToPlayer() end
 	if pendingToggles.isQuestFarming then startQuestFarm() end
 	if pendingToggles.isMaterialFarming and State.selectedMaterialType then startMaterialsFarm(State.selectedMaterialType) end
-	if pendingToggles.isAutoRaiding then startAutoRaid() end
+	if pendingToggles.isBonesFarming then startBonesFarm() end
+	if pendingToggles.isCakeFarming then startCakeFarm() end
+	if pendingToggles.isAutoRaiding and State.selectedRaidTheme then startAutoRaid() end
 	if pendingToggles.masteryFarmActive then startMasteryFarm()
 	elseif pendingToggles.mobFarmAboveActive then startMobFarmAbove()
 	elseif pendingToggles.mobFarmBelowActive then startMobFarmBelow()
@@ -1834,6 +2946,7 @@ local function rebuildGUI(initialTab)
 	mk("UICorner", {CornerRadius=UDim.new(0,15)}, mf)
 
 	local minF = mk("Frame", {Size=UDim2.new(0,150,0,45), Position=UDim2.new(0,10,0,10), BackgroundColor3=Color3.fromRGB(30,30,40), BorderSizePixel=0, Visible=false, Active=true, Draggable=true}, sg)
+	UIRefs.minFrame = minF
 	mk("UICorner", {CornerRadius=UDim.new(0,9)}, minF)
 	mk("TextLabel", {Text=T("minimizedTitle"), Size=UDim2.new(1,0,1,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(220,220,255), Font=Enum.Font.GothamBold, TextSize=18}, minF)
 	minF.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 then mf.Visible=true minF.Visible=false end end)
@@ -1886,6 +2999,11 @@ local function rebuildGUI(initialTab)
 		cc.CanvasSize=UDim2.new(0,0,0,0)
 		UIRefs.skillBtn=nil
 		UIRefs.materialBtn=nil
+		UIRefs.raidBtn=nil
+		UIRefs.cakeStatusLbl=nil
+		UIRefs.subBtn=nil
+		UIRefs.mfBtn=nil
+		UIRefs.locBtns={}
 		UIRefs.toggleUpdaters={}
 	end
 
@@ -1906,49 +3024,57 @@ local function rebuildGUI(initialTab)
 		local y = 0
 		mk("TextLabel", {Text=T("farm")..":", Size=UDim2.new(1,0,0,37.5), BackgroundTransparency=1, TextColor3=Color3.fromRGB(200,200,255), Font=Enum.Font.GothamBold, TextSize=21}, cc) y+=45
 
-		local mRow = mk("Frame", {Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,y), BackgroundColor3=Color3.fromRGB(60,60,80), BorderSizePixel=0}, cc)
-		mk("UICorner", {CornerRadius=UDim.new(0,9)}, mRow)
-		mk("TextLabel", {Text=T("materialFarmToggle"), Size=UDim2.new(0,210,1,0), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21, TextXAlignment=Enum.TextXAlignment.Left}, mRow)
-		local mb = mk("TextButton", {Text=State.selectedMaterialType or T("selectMaterialBtn"), Size=UDim2.new(1,-310,0,34), Position=UDim2.new(0,230,0.5,-17), BackgroundColor3=Color3.fromRGB(78,84,112), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=18, TextTruncate=Enum.TextTruncate.AtEnd}, mRow)
-		mk("UICorner", {CornerRadius=UDim.new(0,7)}, mb)
-		UIRefs.materialBtn = mb
-		mb.MouseButton1Click:Connect(createMaterialWindow)
-
-		local mBg = mk("Frame", {Size=UDim2.new(0,60,0,30), Position=UDim2.new(1,-67.5,0.5,-15), BackgroundColor3=Color3.fromRGB(80,80,90), BorderSizePixel=0}, mRow)
-		mk("UICorner", {CornerRadius=UDim.new(0,15)}, mBg)
-		local mKnob = mk("Frame", {Size=UDim2.new(0,24,0,24), BackgroundColor3=Color3.fromRGB(255,255,255), BorderSizePixel=0}, mBg)
-		mk("UICorner", {CornerRadius=UDim.new(0,12)}, mKnob)
-		local mEn = State.isMaterialFarming
-		local function mUpd()
-			mBg.BackgroundColor3 = mEn and Color3.fromRGB(50,100,255) or Color3.fromRGB(80,80,90)
-			mKnob.BackgroundColor3 = mEn and Color3.fromRGB(255,255,255) or Color3.fromRGB(200,200,200)
-			mKnob.Position = mEn and UDim2.new(1,-27,0.5,-12) or UDim2.new(0,3,0.5,-12)
-		end
-		mUpd()
-		mRow.InputBegan:Connect(function(inp)
-			if inp.UserInputType == Enum.UserInputType.MouseButton1 then
-				local mx = inp.Position.X
-				if mx >= mb.AbsolutePosition.X and mx <= mb.AbsolutePosition.X + mb.AbsoluteSize.X then
-					return
-				end
-				mEn = not mEn mUpd()
-				if mEn then
+		UIRefs.materialBtn = createDropdownToggleRow(
+			cc, T("materialFarmToggle"), State.selectedMaterialType or T("selectMaterialBtn"), State.isMaterialFarming, y,
+			createMaterialWindow,
+			function(en, setVis)
+				if en then
 					if not State.selectedMaterialType then
 						showNotification(T("notifError"), T("noMaterialSelected"))
-						mEn = false mUpd()
+						setVis(false)
 					else
 						startMaterialsFarm(State.selectedMaterialType)
 					end
 				else
 					stopMaterialsFarm()
 				end
-				saveConfig()
 			end
-		end)
+		)
 		y+=52.5
 
+		local rBtn, rUpd = createDropdownToggleRow(
+			cc, T("autoRaidToggle"), State.selectedRaidTheme or T("selectRaidBtn"), State.isAutoRaiding, y,
+			createRaidWindow,
+			function(en, setVis)
+				if en then
+					if not State.selectedRaidTheme then
+						showNotification(T("notifError"), T("noRaidSelected"))
+						setVis(false)
+					else
+						startAutoRaid()
+					end
+				else
+					stopAutoRaid()
+				end
+			end
+		)
+		UIRefs.raidBtn = rBtn
+		UIRefs.toggleUpdaters.autoRaid = rUpd
+		y+=52.5
+
+		local rfSw = createToggleSwitch(cc, T("raidFruitToggle"), State.useInventoryFruitForRaid, function(en) State.useInventoryFruitForRaid = en end) rfSw.Position=UDim2.new(0,7.5,0,y) y+=52.5
 		local qSw = createToggleSwitch(cc, T("questFarmToggle"), State.isQuestFarming, function(en) if en then startQuestFarm() else stopQuestFarm() end end) qSw.Position=UDim2.new(0,7.5,0,y) y+=52.5
-		local rSw, rUpd = createToggleSwitch(cc, T("autoRaidToggle"), State.isAutoRaiding, function(en) if en then startAutoRaid() else stopAutoRaid() end end) rSw.Position=UDim2.new(0,7.5,0,y) UIRefs.toggleUpdaters.autoRaid=rUpd y+=52.5
+		local bSw, bUpd = createToggleSwitch(cc, T("bonesFarmToggle"), State.isBonesFarming, function(en) if en then startBonesFarm() else stopBonesFarm() end end) bSw.Position=UDim2.new(0,7.5,0,y) UIRefs.toggleUpdaters.bonesFarm=bUpd y+=52.5
+
+		local cLbl, cUpd = createStatusToggleRow(
+			cc, T("cakeFarmToggle"), State.cakeStatusText or T("cakeUnknown"), State.isCakeFarming, y,
+			function(en) if en then startCakeFarm() else stopCakeFarm() end end
+		)
+		UIRefs.cakeStatusLbl = cLbl
+		UIRefs.toggleUpdaters.cakeFarm = cUpd
+		if not State.isCakeFarming then task.spawn(refreshCakeCountOnce) end
+		y+=52.5
+
 		local bmSw = createToggleSwitch(cc, T("bringMobsToggle"), State.bringMobsEnabled, function(en) if en then startBringMobs() else stopBringMobs() end end) bmSw.Position=UDim2.new(0,7.5,0,y) y+=60
 
 		y = createCategorySelector(cc, T("masteryTargetTitle"), State.masteryTarget, y, function(c) State.masteryTarget=c end)
@@ -1962,10 +3088,38 @@ local function rebuildGUI(initialTab)
 		mk("TextLabel", {Text=T("selectLocation"), Size=UDim2.new(1,0,0,37.5), BackgroundTransparency=1, TextColor3=Color3.fromRGB(200,200,255), Font=Enum.Font.GothamBold, TextSize=21}, cc)
 		local subBtn = mk("TextButton", {Text=T("submergeBtn"), Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,45), BackgroundColor3=Color3.fromRGB(45,110,165), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21}, cc)
 		mk("UICorner", {CornerRadius=UDim.new(0,9)}, subBtn)
-		subBtn.MouseButton1Click:Connect(function()
-			task.spawn(function() enterSubmergedIsland() end)
-		end)
-		cc.CanvasSize = UDim2.new(0,0,0,105)
+		UIRefs.subBtn = subBtn
+		subBtn.MouseButton1Click:Connect(function() toggleLocationFlight("submarine") end)
+
+		local mfBtn = mk("TextButton", {Text=T("mysteriousForceBtn"), Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,97.5), BackgroundColor3=Color3.fromRGB(85,75,155), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21}, cc)
+		mk("UICorner", {CornerRadius=UDim.new(0,9)}, mfBtn)
+		UIRefs.mfBtn = mfBtn
+		mfBtn.MouseButton1Click:Connect(function() toggleLocationFlight("mysteriousForce") end)
+
+		local yStart = 155
+		local rows = math.ceil(#CUSTOM_LOCATIONS / 2)
+		for i, loc in ipairs(CUSTOM_LOCATIONS) do
+			local col = (i - 1) % 2
+			local row = math.floor((i - 1) / 2)
+			local btn = mk("TextButton", {
+				Text = loc.name,
+				Size = UDim2.new(0.5, -11, 0, 42),
+				Position = UDim2.new(col * 0.5, col == 0 and 7.5 or 3.5, 0, yStart + row * 49),
+				BackgroundColor3 = Color3.fromRGB(60, 60, 82),
+				TextColor3 = Color3.fromRGB(240, 240, 255),
+				Font = Enum.Font.GothamSemibold,
+				TextSize = 19,
+				TextTruncate = Enum.TextTruncate.AtEnd
+			}, cc)
+			mk("UICorner", {CornerRadius=UDim.new(0,9)}, btn)
+			UIRefs.locBtns[loc.key] = btn
+			btn.MouseButton1Click:Connect(function()
+				toggleLocationFlight(loc.key, loc.pos)
+			end)
+		end
+
+		refreshLocationButtons()
+		cc.CanvasSize = UDim2.new(0, 0, 0, yStart + rows * 49 + 15)
 	end
 
 	local function showConvenience()
@@ -1976,7 +3130,14 @@ local function rebuildGUI(initialTab)
 		mk("UICorner", {CornerRadius=UDim.new(0,9)}, sb) sb.MouseButton1Click:Connect(createSkillWindow) UIRefs.skillBtn=sb y+=52.5
 		local ib = mk("TextButton", {Text=string.format(T("inputMethodFmt"), State.inputMethod), Size=UDim2.new(1,-15,0,42), Position=UDim2.new(0,7.5,0,y), BackgroundColor3=Color3.fromRGB(58,66,88), TextColor3=Color3.fromRGB(220,235,255), Font=Enum.Font.GothamSemibold, TextSize=19.5}, cc)
 		mk("UICorner", {CornerRadius=UDim.new(0,9)}, ib) ib.MouseButton1Click:Connect(function() State.inputMethod=(State.inputMethod=="Keypress") and "VIM" or "Keypress" ib.Text=string.format(T("inputMethodFmt"), State.inputMethod) saveConfig() end) y+=51
+		local fsSw = createToggleSwitch(cc, T("farmSkillsToggle"), State.useSkillsWhenFarming, function(en)
+			State.useSkillsWhenFarming = en
+			if not en then
+				pcall(function() UserGameSettings.RotationType = Enum.RotationType.MovementRelative end)
+			end
+		end) fsSw.Position=UDim2.new(0,7.5,0,y) y+=52.5
 		local wSw = createToggleSwitch(cc, T("weaponAttackToggle"), State.weaponAttackEnabled, function(en) State.weaponAttackEnabled=en end) wSw.Position=UDim2.new(0,7.5,0,y) y+=52.5
+		local hakiSw = createToggleSwitch(cc, T("autoHakiToggle"), State.autoHakiEnabled, function(en) State.autoHakiEnabled=en if en then task.spawn(ensureHakiEnabled) end end) hakiSw.Position=UDim2.new(0,7.5,0,y) y+=52.5
 		local s1, u1 = createToggleSwitch(cc, T("mobFarmAboveToggle"), State.mobFarmAboveActive, function(en) if en then startMobFarmAbove() else stopMobFarmAbove() end end) s1.Position=UDim2.new(0,7.5,0,y) UIRefs.toggleUpdaters.mobFarmAbove=u1 y+=52.5
 		local s2, u2 = createToggleSwitch(cc, T("mobFarmBelowToggle"), State.mobFarmBelowActive, function(en) if en then startMobFarmBelow() else stopMobFarmBelow() end end) s2.Position=UDim2.new(0,7.5,0,y) UIRefs.toggleUpdaters.mobFarmBelow=u2 y+=52.5
 		local s3, u3 = createToggleSwitch(cc, T("fruitFarmToggle"), State.fruitFarmActive, function(en) if en then startFruitFarm() else stopFruitFarm() end end) s3.Position=UDim2.new(0,7.5,0,y) UIRefs.toggleUpdaters.fruitFarm=u3 y+=60
@@ -2018,6 +3179,7 @@ local function rebuildGUI(initialTab)
 				end
 				if UIRefs.skillWindow then UIRefs.skillWindow:Destroy() UIRefs.skillWindow = nil end
 				if UIRefs.materialWindow then UIRefs.materialWindow:Destroy() UIRefs.materialWindow = nil end
+				if UIRefs.raidWindow then UIRefs.raidWindow:Destroy() UIRefs.raidWindow = nil end
 				rebuildGUI("settings")
 			end)
 		end
@@ -2051,6 +3213,13 @@ local function rebuildGUI(initialTab)
 end
 
 loadConfig()
+if State.autoHakiEnabled then
+	task.spawn(function()
+		if not player.Character then player.CharacterAdded:Wait() end
+		task.wait(0.8)
+		ensureHakiEnabled()
+	end)
+end
 applyPendingToggles()
 initRadar()
 rebuildGUI()
