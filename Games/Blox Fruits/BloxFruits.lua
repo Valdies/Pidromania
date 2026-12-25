@@ -1594,6 +1594,7 @@ local function saveConfig()
 	pcall(function()
 		if isfolder and makefolder and not isfolder(CONFIG_DIR) then makefolder(CONFIG_DIR) end
 		local data = {
+			configVersion = 2,
 			language = State.language,
 	autoHakiEnabled = State.autoHakiEnabled,
 	
@@ -1653,10 +1654,16 @@ local function loadConfig()
 	if type(data.alwaysShowRadar) == "boolean" then State.alwaysShowRadar = data.alwaysShowRadar end
 	if type(data.radarDistance) == "number" then State.radarDistance = math.clamp(math.floor(data.radarDistance + 0.5), 100, 10000) end
 	if type(data.useSkillsWhenFarming) == "boolean" then State.useSkillsWhenFarming = data.useSkillsWhenFarming end
-	if type(data.mainWeapon) == "string" then State.mainWeapon = data.mainWeapon end
+	if type(data.mainWeapon) == "string" and table.find(WEAPON_CATEGORIES, data.mainWeapon) then
+		State.mainWeapon = data.mainWeapon
+	end
 	if type(data.masteryTarget) == "string" then State.masteryTarget = data.masteryTarget end
-	if type(data.hpDrainPercent) == "number" then State.hpDrainPercent = math.clamp(data.hpDrainPercent, 50, 90) end
-	if type(data.inputMethod) == "string" then State.inputMethod = data.inputMethod end
+	if type(data.hpDrainPercent) == "number" then
+		State.hpDrainPercent = math.clamp(data.hpDrainPercent, 50, 90)
+	end
+	if data.inputMethod == "VIM" or data.inputMethod == "Keypress" then
+		State.inputMethod = data.inputMethod
+	end
 	if type(data.selectedSkills) == "table" then
 		for _, k in ipairs(SKILL_ORDER) do
 			if type(data.selectedSkills[k]) == "boolean" then State.selectedSkills[k] = data.selectedSkills[k] end
@@ -1929,6 +1936,26 @@ local function restoreAllBroughtMobs()
 	anchorPos = nil
 end
 
+-- Finds the ground surface directly below a world position.
+-- Returns nil when no suitable surface is found.
+local function getGroundSurfaceY(worldPosition, character, targetModel)
+    local rayParams = RaycastParams.new()
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    local exclusions = {}
+    if character then table.insert(exclusions, character) end
+    if targetModel then table.insert(exclusions, targetModel) end
+    rayParams.FilterDescendantsInstances = exclusions
+    rayParams.IgnoreWater = true
+
+    local origin = Vector3.new(worldPosition.X, worldPosition.Y + 500, worldPosition.Z)
+    local direction = Vector3.new(0, -1500, 0)
+    local result = Workspace:Raycast(origin, direction, rayParams)
+    return result and result.Position.Y or nil
+end
+
+local PLAYER_GROUND_HEIGHT = 17
+local MOB_GROUND_HEIGHT = 2
+
 local function startBringMobs()
 	if Connections.bringMobs then return end
 	State.bringMobsEnabled = true
@@ -1954,10 +1981,11 @@ local function startBringMobs()
 		if hasValidAnchor then
 			if anchorMob ~= curHover then
                 anchorMob = curHover
-                if State.mobFarmBelowActive then
-                    anchorPos = hrp.Position + Vector3.new(0, 15, 0)
+                local groundY = getGroundSurfaceY(hrp.Position, char, curHover)
+                if groundY then
+                    anchorPos = Vector3.new(hrp.Position.X, groundY + MOB_GROUND_HEIGHT, hrp.Position.Z)
                 else
-                    anchorPos = hrp.Position - Vector3.new(0, 15, 0)
+                    anchorPos = Vector3.new(hrp.Position.X, hrp.Position.Y - 15, hrp.Position.Z)
                 end
             end
 			gatherPos = anchorPos
@@ -2058,17 +2086,39 @@ local function disableShiftLockIfIdle()
 end
 
 local function flyToTarget(target, yOffset, lookAtTarget)
-	local char = player.Character
-	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local targetRoot = target and target:FindFirstChild("HumanoidRootPart")
-	if not (rootPart and hum and hum.Health > 0 and targetRoot) then return end
-	clearKnockbackState(char)
-	local basePos = (target == anchorMob and anchorPos) or targetRoot.Position
-	local flyPos = Vector3.new(basePos.X, basePos.Y + yOffset, basePos.Z)
-	rootPart.CFrame = (lookAtTarget and not isMousePausedByUser()) and CFrame.lookAt(flyPos, basePos) or CFrame.new(flyPos)
-	rootPart.AssemblyLinearVelocity = Vector3.zero
-	rootPart.AssemblyAngularVelocity = Vector3.zero
+    local char = player.Character
+    local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local targetRoot = target and target:FindFirstChild("HumanoidRootPart")
+    if not (rootPart and hum and hum.Health > 0 and targetRoot) then return end
+
+    clearKnockbackState(char)
+
+    local basePos = (target == anchorMob and anchorPos) or targetRoot.Position
+    local groundY = getGroundSurfaceY(basePos, char, target)
+    local flyY
+
+    if groundY then
+        -- Keep the player at a fixed height above the actual surface,
+        -- regardless of how high the target mob jumps.
+        flyY = groundY + PLAYER_GROUND_HEIGHT
+
+        -- Keep the gathered/anchor mob just above the same surface.
+        if target == anchorMob then
+            anchorPos = Vector3.new(basePos.X, groundY + MOB_GROUND_HEIGHT, basePos.Z)
+            basePos = anchorPos
+        end
+    else
+        -- Fallback for places where the raycast cannot find a surface.
+        flyY = basePos.Y + yOffset
+    end
+
+    local flyPos = Vector3.new(basePos.X, flyY, basePos.Z)
+    rootPart.CFrame = (lookAtTarget and not isMousePausedByUser())
+        and CFrame.lookAt(flyPos, basePos)
+        or CFrame.new(flyPos)
+    rootPart.AssemblyLinearVelocity = Vector3.zero
+    rootPart.AssemblyAngularVelocity = Vector3.zero
 end
 
 local function getToolByCategory(category)
@@ -5042,17 +5092,16 @@ local function rebuildGUI(initialTab)
 		clr()
 		local y = 7.5
 
-		local fSw = createToggleSwitch(cc, T("freezeToggle"), State.isFrozen, function(en)
-			State.isFrozen = en
-			if en then freezePlayer() else unfreezePlayer() end
-		end)
-		fSw.Position = UDim2.new(0,7.5,0,y)
-		y += 52.5
-
 		local pSw = createToggleSwitch(cc, T("pAtkToggle"), State.playerAttackEnabled, function(en)
 			State.playerAttackEnabled = en
 		end)
 		pSw.Position = UDim2.new(0,7.5,0,y)
+		y += 52.5
+
+		local wSw = createToggleSwitch(cc, T("weaponAttackToggle"), State.weaponAttackEnabled, function(en)
+			State.weaponAttackEnabled = en
+		end)
+		wSw.Position = UDim2.new(0,7.5,0,y)
 		y += 52.5
 
 		local aSw = createToggleSwitch(cc, T("aimToggle"), State.aimbotActive, function(en)
@@ -5066,6 +5115,27 @@ local function rebuildGUI(initialTab)
 		end)
 		stSw.Position = UDim2.new(0,7.5,0,y)
 		y += 52.5
+		local aboveSw, aboveUpd = createToggleSwitch(cc, T("mobFarmAboveToggle"), State.mobFarmAboveActive, function(en)
+			if en then startMobFarmAbove() else stopMobFarmAbove() end
+		end)
+		aboveSw.Position = UDim2.new(0,7.5,0,y)
+		UIRefs.toggleUpdaters.mobFarmAbove = aboveUpd
+		y += 52.5
+
+		local belowSw, belowUpd = createToggleSwitch(cc, T("mobFarmBelowToggle"), State.mobFarmBelowActive, function(en)
+			if en then startMobFarmBelow() else stopMobFarmBelow() end
+		end)
+		belowSw.Position = UDim2.new(0,7.5,0,y)
+		UIRefs.toggleUpdaters.mobFarmBelow = belowUpd
+		y += 52.5
+
+		local fruitSw, fruitUpd = createToggleSwitch(cc, T("fruitFarmToggle"), State.fruitFarmActive, function(en)
+			if en then startFruitFarm() else stopFruitFarm() end
+		end)
+		fruitSw.Position = UDim2.new(0,7.5,0,y)
+		UIRefs.toggleUpdaters.fruitFarm = fruitUpd
+		y += 52.5
+
 		cc.CanvasSize = UDim2.new(0,0,0,y+15)
 	end
 
@@ -5167,38 +5237,11 @@ local function rebuildGUI(initialTab)
 		fsSw.Position = UDim2.new(0,7.5,0,y)
 		y += 52.5
 
-		local wSw = createToggleSwitch(cc, T("weaponAttackToggle"), State.weaponAttackEnabled, function(en)
-			State.weaponAttackEnabled = en
-		end)
-		wSw.Position = UDim2.new(0,7.5,0,y)
-		y += 52.5
-
 		local hakiSw = createToggleSwitch(cc, T("autoHakiToggle"), State.autoHakiEnabled, function(en)
 			State.autoHakiEnabled = en
 			if en then task.spawn(ensureHakiEnabled) end
 		end)
 		hakiSw.Position = UDim2.new(0,7.5,0,y)
-		y += 52.5
-
-		local aboveSw, aboveUpd = createToggleSwitch(cc, T("mobFarmAboveToggle"), State.mobFarmAboveActive, function(en)
-			if en then startMobFarmAbove() else stopMobFarmAbove() end
-		end)
-		aboveSw.Position = UDim2.new(0,7.5,0,y)
-		UIRefs.toggleUpdaters.mobFarmAbove = aboveUpd
-		y += 52.5
-
-		local belowSw, belowUpd = createToggleSwitch(cc, T("mobFarmBelowToggle"), State.mobFarmBelowActive, function(en)
-			if en then startMobFarmBelow() else stopMobFarmBelow() end
-		end)
-		belowSw.Position = UDim2.new(0,7.5,0,y)
-		UIRefs.toggleUpdaters.mobFarmBelow = belowUpd
-		y += 52.5
-
-		local fruitSw, fruitUpd = createToggleSwitch(cc, T("fruitFarmToggle"), State.fruitFarmActive, function(en)
-			if en then startFruitFarm() else stopFruitFarm() end
-		end)
-		fruitSw.Position = UDim2.new(0,7.5,0,y)
-		UIRefs.toggleUpdaters.fruitFarm = fruitUpd
 		y += 52.5
 
 		local raidFruitSw = createToggleSwitch(cc, T("raidFruitToggle"), State.useInventoryFruitForRaid, function(en)
@@ -5303,6 +5346,14 @@ local function rebuildGUI(initialTab)
 				saveConfig()
 			end
 		end)
+		y += 52.5
+
+		-- Keep Freeze at the very bottom of Settings.
+		local fSw = createToggleSwitch(cc, T("freezeToggle"), State.isFrozen, function(en)
+			State.isFrozen = en
+			if en then freezePlayer() else unfreezePlayer() end
+		end)
+		fSw.Position = UDim2.new(0,7.5,0,y)
 		y += 52.5
 
 		cc.CanvasSize = UDim2.new(0,0,0,y+15)
