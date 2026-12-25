@@ -1936,26 +1936,6 @@ local function restoreAllBroughtMobs()
 	anchorPos = nil
 end
 
--- Finds the ground surface directly below a world position.
--- Returns nil when no suitable surface is found.
-local function getGroundSurfaceY(worldPosition, character, targetModel)
-    local rayParams = RaycastParams.new()
-    rayParams.FilterType = Enum.RaycastFilterType.Exclude
-    local exclusions = {}
-    if character then table.insert(exclusions, character) end
-    if targetModel then table.insert(exclusions, targetModel) end
-    rayParams.FilterDescendantsInstances = exclusions
-    rayParams.IgnoreWater = true
-
-    local origin = Vector3.new(worldPosition.X, worldPosition.Y + 500, worldPosition.Z)
-    local direction = Vector3.new(0, -1500, 0)
-    local result = Workspace:Raycast(origin, direction, rayParams)
-    return result and result.Position.Y or nil
-end
-
-local PLAYER_GROUND_HEIGHT = 17
-local MOB_GROUND_HEIGHT = 2
-
 local function startBringMobs()
 	if Connections.bringMobs then return end
 	State.bringMobsEnabled = true
@@ -1981,11 +1961,10 @@ local function startBringMobs()
 		if hasValidAnchor then
 			if anchorMob ~= curHover then
                 anchorMob = curHover
-                local groundY = getGroundSurfaceY(hrp.Position, char, curHover)
-                if groundY then
-                    anchorPos = Vector3.new(hrp.Position.X, groundY + MOB_GROUND_HEIGHT, hrp.Position.Z)
+                if State.mobFarmBelowActive then
+                    anchorPos = hrp.Position + Vector3.new(0, 15, 0)
                 else
-                    anchorPos = Vector3.new(hrp.Position.X, hrp.Position.Y - 15, hrp.Position.Z)
+                    anchorPos = hrp.Position - Vector3.new(0, 15, 0)
                 end
             end
 			gatherPos = anchorPos
@@ -2085,40 +2064,38 @@ local function disableShiftLockIfIdle()
 	end
 end
 
+-- Finds the ground surface below a position, used only as a safety ceiling.
+local function getGroundSurfaceY(worldPosition, character, targetModel)
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	local exclusions = {}
+	if character then table.insert(exclusions, character) end
+	if targetModel then table.insert(exclusions, targetModel) end
+	rayParams.FilterDescendantsInstances = exclusions
+	rayParams.IgnoreWater = true
+	local origin = Vector3.new(worldPosition.X, worldPosition.Y + 500, worldPosition.Z)
+	local result = Workspace:Raycast(origin, Vector3.new(0, -1500, 0), rayParams)
+	return result and result.Position.Y or nil
+end
+
 local function flyToTarget(target, yOffset, lookAtTarget)
-    local char = player.Character
-    local rootPart = char and char:FindFirstChild("HumanoidRootPart")
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    local targetRoot = target and target:FindFirstChild("HumanoidRootPart")
-    if not (rootPart and hum and hum.Health > 0 and targetRoot) then return end
-
-    clearKnockbackState(char)
-
-    local basePos = (target == anchorMob and anchorPos) or targetRoot.Position
-    local groundY = getGroundSurfaceY(basePos, char, target)
-    local flyY
-
-    if groundY then
-        -- Keep the player at a fixed height above the actual surface,
-        -- regardless of how high the target mob jumps.
-        flyY = groundY + PLAYER_GROUND_HEIGHT
-
-        -- Keep the gathered/anchor mob just above the same surface.
-        if target == anchorMob then
-            anchorPos = Vector3.new(basePos.X, groundY + MOB_GROUND_HEIGHT, basePos.Z)
-            basePos = anchorPos
-        end
-    else
-        -- Fallback for places where the raycast cannot find a surface.
-        flyY = basePos.Y + yOffset
-    end
-
-    local flyPos = Vector3.new(basePos.X, flyY, basePos.Z)
-    rootPart.CFrame = (lookAtTarget and not isMousePausedByUser())
-        and CFrame.lookAt(flyPos, basePos)
-        or CFrame.new(flyPos)
-    rootPart.AssemblyLinearVelocity = Vector3.zero
-    rootPart.AssemblyAngularVelocity = Vector3.zero
+	local char = player.Character
+	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local targetRoot = target and target:FindFirstChild("HumanoidRootPart")
+	if not (rootPart and hum and hum.Health > 0 and targetRoot) then return end
+	clearKnockbackState(char)
+	local basePos = (target == anchorMob and anchorPos) or targetRoot.Position	
+	local flyY = basePos.Y + yOffset
+	local groundY = getGroundSurfaceY(basePos, char, target)
+	if groundY then
+		-- Keep the original target-relative movement, but never exceed 20 studs above ground.
+		flyY = math.min(flyY, groundY + 20)
+	end
+	local flyPos = Vector3.new(basePos.X, flyY, basePos.Z)
+	rootPart.CFrame = (lookAtTarget and not isMousePausedByUser()) and CFrame.lookAt(flyPos, basePos) or CFrame.new(flyPos)
+	rootPart.AssemblyLinearVelocity = Vector3.zero
+	rootPart.AssemblyAngularVelocity = Vector3.zero
 end
 
 local function getToolByCategory(category)
