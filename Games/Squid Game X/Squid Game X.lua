@@ -1,746 +1,1144 @@
--- Pidromania Hub: Squid Game X (оптимизированная версия, UI как в SBO:R)
-
--- Если хаб уже запущен в этой сессии - гасим старый экземпляр
-if getgenv().SquidHubStop then pcall(getgenv().SquidHubStop) end
-
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 local HttpService = game:GetService("HttpService")
-local RepStor = game:GetService("ReplicatedStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
 
-------------------------------------------------------------------
--- Утилиты
-------------------------------------------------------------------
-local connections = {}
-local function track(conn) connections[#connections + 1] = conn return conn end
+-- ==============================================================================
+-- === ЛОКАЛИЗАЦИЯ ===
+-- ==============================================================================
+local currentLang = "ru"
 
-local function new(class, props, parent)
-    local o = Instance.new(class)
-    for k, v in pairs(props or {}) do o[k] = v end
-    o.Parent = parent
-    return o
-end
-
-local function round(obj, r)
-    return new("UICorner", {CornerRadius = UDim.new(0, r)}, obj)
-end
-
-local function myRoot()
-    local c = player.Character
-    return c and c:FindFirstChild("HumanoidRootPart")
-end
-
-local function ApplyMobileScale(gui, baseWidth)
-    local uiScale = new("UIScale", nil, gui)
-    local cam = Workspace.CurrentCamera
-    local function update()
-        local w = cam.ViewportSize.X
-        uiScale.Scale = w < baseWidth and w / (baseWidth + 50) or 1
-    end
-    update()
-    local c = cam:GetPropertyChangedSignal("ViewportSize"):Connect(update)
-    gui.Destroying:Connect(function() c:Disconnect() end)
-end
-
-local function MakeDraggableTouch(topbar, target)
-    local dragging, dragInput, dragStart, startPos
-    topbar.InputBegan:Connect(function(input)
-        local t = input.UserInputType
-        if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
-            dragging, dragStart, startPos = true, input.Position, target.Position
-            input.Changed:Connect(function()
-                if input.UserInputState == Enum.UserInputState.End then dragging = false end
-            end)
-        end
-    end)
-    topbar.InputChanged:Connect(function(input)
-        local t = input.UserInputType
-        if t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch then dragInput = input end
-    end)
-    local conn = UserInputService.InputChanged:Connect(function(input)
-        if input == dragInput and dragging then
-            local d = input.Position - dragStart
-            target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
-        end
-    end)
-    topbar.Destroying:Connect(function() conn:Disconnect() end)
-end
-
--- Один именованный RenderStepped-хук на функцию (повторный вызов заменяет старый)
-local hooks = {}
-local function setHook(name, on, fn)
-    if hooks[name] then hooks[name]:Disconnect() hooks[name] = nil end
-    if on then hooks[name] = RunService.RenderStepped:Connect(fn) end
-end
-
-------------------------------------------------------------------
--- Состояние, конфиг, локализация
-------------------------------------------------------------------
-local S = {
-    language = "ru", exitEsp = false, freezePlayers = false, baby = false, tug = false,
-    selfFreeze = false, magnet = false, friend = nil,
-}
-
-local FOLDER_NAME = "PidromaniaHub"
-local FILE_NAME = FOLDER_NAME .. "/SquidGame_Config.json"
-
-local function SaveConfig()
-    if not (writefile and isfolder) then return end
-    if not isfolder(FOLDER_NAME) then makefolder(FOLDER_NAME) end
-    pcall(function() writefile(FILE_NAME, HttpService:JSONEncode({language = S.language})) end)
-end
-
--- L(ru, uk, kk, en) - название на четырёх языках, N(x) - выбрать нужное
-local function L(ru, uk, kk, en) return {ru = ru, uk = uk, kk = kk, en = en} end
-local function N(v)
-    if type(v) ~= "table" then return v end
-    return v[S.language] or v.en or v.ru
-end
-
--- hubTitle, byAuthor, lang_* одинаковые для всех языков, поэтому лежат только в ru
 local translations = {
     ru = {
-        hubTitle = "Pidromania Hub: Squid Game X", byAuthor = "by @Pidromania",
-        lang_ru = "Русский", lang_uk = "Українська", lang_kk = "Қазақ", lang_en = "English",
-        teleports = "Телепорты", utilities = "Полезности", saveFriend = "Спасти друга", settings = "Настройки",
+        hubTitle = "Pidromania Hub: Squid Game X",
+        byAuthor = "by @Pidromania",
+        teleports = "Телепорты",
+        settings = "Настройки",
+        utilities = "Полезности",
+        saveFriend = "Спасти друга",
         languageLabel = "Язык интерфейса:",
-        exitDoorLabel = "Показать выход (ExitDoor)", cloneBridgeLabel = "Создать клонов на мосту",
-        teleportPlayersLabel = "Заморозить игроков у себя", takeBabyLabel = "Взять ребёнка (спам)",
-        tugOfWarLabel = "Перетягивание каната (спам)", afkLabel = "АФК (телепорт в бездну)",
-        instruction = "Инструкция", selectFriendLabel = "1) Выберите друга:", freezeSelfLabel = "2) Заморозить себя",
-        danceHint = "3) Попросите друга станцевать «танец с другом»", tpFriendLabel = "4) Телепортировать друга (магнит)",
-        noPlayers = "На сервере нет других игроков", exitLabel = "ВЫХОД #%d",
+        lang_ru = "Русский",
+        lang_uk = "Українська",
+        lang_kk = "Қазақ",
+        lang_en = "English (US)",
+        exitDoorLabel = "Показать выход (ExitDoor)",
+        cloneBridgeLabel = "Создать клонов на мосту",
+        deleteHoneycombLabel = "Авто-Соты (Удалить Main)",
+        teleportPlayersLabel = "Заморозить игроков у себя",
+        takeBabyLabel = "Взять ребенка (Спам)",
+        tugOfWarLabel = "Канатка (Спам)",
+        afkLabel = "АФК (Телепорт в бездну)",
+        selectFriendLabel = "1) Выбрать друга:",
+        freezeSelfLabel = "2) Заморозить себя",
+        danceHint = "3) Попросите друга потанцевать танец с другом",
+        tpFriendLabel = "4) Телепортировать друга (Магнит)",
+        tp_frontman = "🎮 Комната фронтмэна",
+        tp_jumpRope = "Скакалка",
+        tp_safeHideSeek = "🛡️ Безопасная зона (Прятки)",
+        tp_safeDinner = "🍽️ Безопасная зона (Ужин)",
+        tp_boats = "Лодки",
+        tp_boatsFinish = "Лодки финиш"
     },
     uk = {
-        teleports = "Телепорти", utilities = "Корисності", saveFriend = "Врятувати друга", settings = "Налаштування",
+        hubTitle = "Pidromania Hub: Squid Game X",
+        byAuthor = "by @Pidromania",
+        teleports = "Телепорти",
+        settings = "Налаштування",
+        utilities = "Корисності",
+        saveFriend = "Врятувати друга",
         languageLabel = "Мова інтерфейсу:",
-        exitDoorLabel = "Показати вихід (ExitDoor)", cloneBridgeLabel = "Створити клонів на мосту",
-        teleportPlayersLabel = "Заморозити гравців біля себе", takeBabyLabel = "Взяти дитину (спам)",
-        tugOfWarLabel = "Перетягування канату (спам)", afkLabel = "АФК (телепорт у прірву)",
-        instruction = "Інструкція", selectFriendLabel = "1) Оберіть друга:", freezeSelfLabel = "2) Заморозити себе",
-        danceHint = "3) Попросіть друга станцювати «танець з другом»", tpFriendLabel = "4) Телепортувати друга (магніт)",
-        noPlayers = "На сервері немає інших гравців", exitLabel = "ВИХІД #%d",
+        lang_ru = "Російська",
+        lang_uk = "Українська",
+        lang_kk = "Қазақ",
+        lang_en = "English (US)",
+        exitDoorLabel = "Показати вихід (ExitDoor)",
+        cloneBridgeLabel = "Створити клонів на мосту",
+        deleteHoneycombLabel = "Авто-Стільники (Видалити Main)",
+        teleportPlayersLabel = "Заморозити гравців біля себе",
+        takeBabyLabel = "Взяти дитину (Спам)",
+        tugOfWarLabel = "Перетягування каната (Спам)",
+        afkLabel = "АФК (Телепорт у прірву)",
+        selectFriendLabel = "1) Обрати друга:",
+        freezeSelfLabel = "2) Заморозити себе",
+        danceHint = "3) Попросіть друга потанцювати танець з другом",
+        tpFriendLabel = "4) Телепортувати друга (Магніт)",
+        tp_frontman = "🎮 Кімната фронтмена",
+        tp_jumpRope = "Скакалка",
+        tp_safeHideSeek = "🛡️ Безпечна зона (Схованки)",
+        tp_safeDinner = "🍽️ Безпечна зона (Вечеря)",
+        tp_boats = "Човни",
+        tp_boatsFinish = "Човни фініш"
     },
     kk = {
-        teleports = "Телепорттар", utilities = "Құралдар", saveFriend = "Досты құтқару", settings = "Параметрлер",
+        hubTitle = "Pidromania Hub: Squid Game X",
+        byAuthor = "by @Pidromania",
+        teleports = "Телепорттар",
+        settings = "Параметрлер",
+        utilities = "Құралдар",
+        saveFriend = "Досты құтқару",
         languageLabel = "Интерфейс тілі:",
-        exitDoorLabel = "Шығуды көрсету (ExitDoor)", cloneBridgeLabel = "Көпірде клондар жасау",
-        teleportPlayersLabel = "Ойыншыларды қатыру", takeBabyLabel = "Баланы алу (спам)",
-        tugOfWarLabel = "Арқан тарту (спам)", afkLabel = "АФК (түпсіз тұңғиыққа телепорт)",
-        instruction = "Нұсқаулық", selectFriendLabel = "1) Досты таңдаңыз:", freezeSelfLabel = "2) Өзіңізді қатыру",
-        danceHint = "3) Досыңыздан «доспен би» билеуін сұраңыз", tpFriendLabel = "4) Досты телепорттау (магнит)",
-        noPlayers = "Серверде басқа ойыншылар жоқ", exitLabel = "ШЫҒУ #%d",
+        lang_ru = "Орыс",
+        lang_uk = "Украин",
+        lang_kk = "Қазақ",
+        lang_en = "Ағылшын (АҚШ)",
+        exitDoorLabel = "Шығуды көрсету (ExitDoor)",
+        cloneBridgeLabel = "Көпірде клондар жасау",
+        deleteHoneycombLabel = "Авто-Кәрез (Main өшіру)",
+        teleportPlayersLabel = "Ойыншыларды қатыру",
+        takeBabyLabel = "Баланы алу (Спам)",
+        tugOfWarLabel = "Арқан тарту (Спам)",
+        afkLabel = "АФК (Телепорт түбіне)",
+        selectFriendLabel = "1) Досты таңдау:",
+        freezeSelfLabel = "2) Өзіңді қатыру",
+        danceHint = "3) Досты би билеуге шақырыңыз",
+        tpFriendLabel = "4) Досты телепортау (Магнит)",
+        tp_frontman = "🎮 Фронтмен бөлмесі",
+        tp_jumpRope = "Секіртпе",
+        tp_safeHideSeek = "🛡️ Қауіпсіз аймақ (Тығылмақ)",
+        tp_safeDinner = "🍽️ Қауіпсіз аймақ (Кешкі ас)",
+        tp_boats = "Қайықтар",
+        tp_boatsFinish = "Қайықтар мәресі"
     },
     en = {
-        teleports = "Teleports", utilities = "Utilities", saveFriend = "Save friend", settings = "Settings",
+        hubTitle = "Pidromania Hub: Squid Game X",
+        byAuthor = "by @Pidromania",
+        teleports = "Teleports",
+        settings = "Settings",
+        utilities = "Utilities",
+        saveFriend = "Save Friend",
         languageLabel = "Interface language:",
-        exitDoorLabel = "Show exit (ExitDoor)", cloneBridgeLabel = "Spawn clones on the bridge",
-        teleportPlayersLabel = "Freeze players next to me", takeBabyLabel = "Take baby (spam)",
-        tugOfWarLabel = "Tug of war (spam)", afkLabel = "AFK (teleport to the void)",
-        instruction = "Instructions", selectFriendLabel = "1) Select a friend:", freezeSelfLabel = "2) Freeze myself",
-        danceHint = "3) Ask your friend to do the \"friend dance\"", tpFriendLabel = "4) Teleport friend (magnet)",
-        noPlayers = "No other players on the server", exitLabel = "EXIT #%d",
-    },
+        lang_ru = "Russian",
+        lang_uk = "Ukrainian",
+        lang_kk = "Қазақ",
+        lang_en = "English (US)",
+        exitDoorLabel = "Show Exit (ExitDoor)",
+        cloneBridgeLabel = "Spawn Clones on Bridge",
+        deleteHoneycombLabel = "Auto-Honeycomb (Delete Main)",
+        teleportPlayersLabel = "Freeze Players Near Me",
+        takeBabyLabel = "Take Baby (Spam)",
+        tugOfWarLabel = "Tug of War (Spam)",
+        afkLabel = "AFK (Teleport to Void)",
+        selectFriendLabel = "1) Select Friend:",
+        freezeSelfLabel = "2) Freeze Self",
+        danceHint = "3) Ask friend to dance friend dance",
+        tpFriendLabel = "4) Teleport Friend (Magnet)",
+        tp_frontman = "🎮 Frontman Room",
+        tp_jumpRope = "Jump Rope",
+        tp_safeHideSeek = "🛡️ Safe Zone (Hide & Seek)",
+        tp_safeDinner = "🍽️ Safe Zone (Dinner)",
+        tp_boats = "Boats",
+        tp_boatsFinish = "Boats Finish"
+    }
 }
 
 local function T(key)
-    local l = translations[S.language]
-    return (l and l[key]) or translations.ru[key] or ("???" .. key .. "???")
+    return translations[currentLang] and translations[currentLang][key] or ("???" .. key .. "???")
 end
 
-pcall(function()
+-- ==============================================================================
+-- === КООРДИНАТЫ (БЕЗ СТЕКЛА) ===
+-- ==============================================================================
+local CUSTOM_TELEPORTS = {
+    {"tp_frontman", 7944.32, 120.69, 3618.20},
+    {"tp_jumpRope", -56.06, 119.97, 3.07},
+    {"tp_safeHideSeek", -622.17, 183.55, 399.09},
+    {"tp_safeDinner", 8162.46, 48.53, 23396.95},
+    {"tp_boats", -2799.48, -785.78, 15508.45},
+    {"tp_boatsFinish", -4158.55, -788.55, 15585.78}
+}
+
+local function teleport(x, y, z)
+    local char = player.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = CFrame.new(x, y, z)
+    end
+end
+
+-- ==============================================================================
+-- === ПЕРЕМЕННЫЕ СОСТОЯНИЯ (ДЛЯ СОХРАНЕНИЯ) ===
+-- ==============================================================================
+local exitDoorESPEnabled = false
+local freezePlayersEnabled = false
+local takeBabyEnabled = false
+local tugOfWarEnabled = false
+
+-- ==============================================================================
+-- === 💾 СОХРАНЕНИЕ / ЗАГРУЗКА НАСТРОЕК ===
+-- ==============================================================================
+local FOLDER_NAME = "@Pidromania"
+local FILE_NAME = FOLDER_NAME .. "/SquidGameX_Config.json"
+
+local function SaveConfig()
+    if writefile then
+        pcall(function()
+            if isfolder and makefolder and not isfolder(FOLDER_NAME) then 
+                makefolder(FOLDER_NAME) 
+            end
+            local data = { 
+                language = currentLang,
+                exitDoor = exitDoorESPEnabled,
+                freezePlayers = freezePlayersEnabled,
+                takeBaby = takeBabyEnabled,
+                tugOfWar = tugOfWarEnabled
+            }
+            local success, encoded = pcall(function() return HttpService:JSONEncode(data) end)
+            if success then 
+                writefile(FILE_NAME, encoded) 
+            end
+        end)
+    end
+end
+
+local function LoadConfig()
     if readfile and isfile and isfile(FILE_NAME) then
-        local data = HttpService:JSONDecode(readfile(FILE_NAME))
-        if type(data.language) == "string" and translations[data.language] then S.language = data.language end
+        local success, content = pcall(function() return readfile(FILE_NAME) end)
+        if success then
+            local decodeSuccess, data = pcall(function() return HttpService:JSONDecode(content) end)
+            if decodeSuccess and type(data) == "table" then
+                if data.language and translations[data.language] then currentLang = data.language end
+                if type(data.exitDoor) == "boolean" then exitDoorESPEnabled = data.exitDoor end
+                if type(data.freezePlayers) == "boolean" then freezePlayersEnabled = data.freezePlayers end
+                if type(data.takeBaby) == "boolean" then takeBabyEnabled = data.takeBaby end
+                if type(data.tugOfWar) == "boolean" then tugOfWarEnabled = data.tugOfWar end
+            end
+        end
+    end
+end
+
+-- ==============================================================================
+-- === ЛОГИКА ФУНКЦИЙ ===
+-- ==============================================================================
+local SPECIAL_PLAYERS = {
+    ["luken_god"] = { text = "Даже тут у него 12000 LvL", color = Color3.fromRGB(0, 255, 0), nickColor = Color3.fromRGB(0, 255, 0) },
+    ["curlycheburashka"] = { text = "Викуля Красотуля", color = Color3.fromRGB(255, 105, 180), nickColor = Color3.fromRGB(255, 105, 180) },
+    ["82lena28"] = { text = "Pidromania Dev", color = Color3.fromRGB(30, 144, 255), nickColor = Color3.fromRGB(30, 144, 255) },
+    ["arrowennos"] = { text = "AlHiMiK", color = Color3.fromRGB(0, 100, 0), nickColor = Color3.fromRGB(0, 100, 0) }
+}
+
+local FRIENDS_LIST = {
+    ["luken_god"]=true, ["curlycheburashka"]=true, ["82lena28"]=true, ["arrowennos"]=true, ["danil7082d"]=true, ["minikokosich"]=true
+}
+
+local function isFriend(playerName) 
+    return FRIENDS_LIST[string.lower(playerName)] == true 
+end
+
+-- === ЗАМОРОЗКА ИГРОКОВ ===
+local freezePlayersConnection = nil
+local frozenPlayers = {}
+
+local function toggleFreezePlayers(enabled)
+    freezePlayersEnabled = enabled
+    SaveConfig()
+    
+    if enabled then
+        frozenPlayers = {}
+        local localChar = player.Character
+        if not localChar or not localChar:FindFirstChild("HumanoidRootPart") then return end
+        local localPos = localChar.HumanoidRootPart.Position
+
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= player and not isFriend(plr.Name) and plr.Character then
+                local root = plr.Character:FindFirstChild("HumanoidRootPart")
+                if root then
+                    local freezePos = localPos + Vector3.new(0, 0, 3)
+                    root.CFrame = CFrame.new(freezePos)
+                    frozenPlayers[plr.Name] = freezePos
+                end
+            end
+        end
+
+        freezePlayersConnection = RunService.RenderStepped:Connect(function()
+            for pName, freezePos in pairs(frozenPlayers) do
+                local plr = Players:FindFirstChild(pName)
+                if plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                    plr.Character.HumanoidRootPart.CFrame = CFrame.new(freezePos)
+                end
+            end
+        end)
+    else
+        if freezePlayersConnection then 
+            freezePlayersConnection:Disconnect() 
+            freezePlayersConnection = nil 
+        end
+        frozenPlayers = {}
+    end
+end
+
+-- === РЕБЕНОК И КАНАТКА ===
+local takeBabyThread = nil
+local function toggleTakeBaby(enabled)
+    takeBabyEnabled = enabled
+    SaveConfig()
+    if enabled then
+        takeBabyThread = task.spawn(function()
+            while takeBabyEnabled do
+                pcall(function() ReplicatedStorage.Remotes.BabyAction:FireServer() end)
+                task.wait(0.1)
+            end
+        end)
+    else
+        if takeBabyThread then 
+            task.cancel(takeBabyThread) 
+            takeBabyThread = nil 
+        end
+    end
+end
+
+local tugOfWarThread = nil
+local function toggleTugOfWar(enabled)
+    tugOfWarEnabled = enabled
+    SaveConfig()
+    if enabled then
+        tugOfWarThread = task.spawn(function()
+            while tugOfWarEnabled do
+                pcall(function() Workspace.Map.TugOfWar.Remotes.Tester228505:FireServer() end)
+                task.wait(1/30)
+            end
+        end)
+    else
+        if tugOfWarThread then 
+            task.cancel(tugOfWarThread) 
+            tugOfWarThread = nil 
+        end
+    end
+end
+
+-- === ESP ДВЕРЕЙ ===
+local exitDoorConnection = nil
+local exitDoorDrawings = {}
+
+local function toggleExitDoorESP(enabled)
+    exitDoorESPEnabled = enabled
+    SaveConfig()
+    
+    if exitDoorConnection then 
+        exitDoorConnection:Disconnect() 
+        exitDoorConnection = nil 
+    end
+    
+    for _, espData in pairs(exitDoorDrawings) do
+        if espData.box and espData.box.Remove then espData.box:Remove() end
+        if espData.label and espData.label.Remove then espData.label:Remove() end
+    end
+    exitDoorDrawings = {}
+
+    if enabled then
+        local hideSeekFolder = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("HideNSeek") and Workspace.Map.HideNSeek:FindFirstChild("Elements") or Workspace
+        local exitDoors = {}
+        for _, obj in ipairs(hideSeekFolder:GetDescendants()) do
+            if obj.Name == "ExitDoor" then
+                local part = obj:FindFirstChildWhichIsA("BasePart")
+                if part then table.insert(exitDoors, {part = part}) end
+            end
+        end
+
+        for i, data in ipairs(exitDoors) do
+            local box = Drawing.new("Square") 
+            box.Color = Color3.fromRGB(0, 255, 0) 
+            box.Thickness = 4 
+            box.Filled = false 
+            box.Visible = false
+            
+            local label = Drawing.new("Text") 
+            label.Text = "EXIT #" .. i 
+            label.Size = 24 
+            label.Color = Color3.fromRGB(50, 255, 50) 
+            label.Outline = true 
+            label.Center = true 
+            label.Visible = false
+            
+            table.insert(exitDoorDrawings, { part = data.part, box = box, label = label })
+        end
+
+        exitDoorConnection = RunService.RenderStepped:Connect(function()
+            local Camera = workspace.CurrentCamera
+            if not Camera then return end
+            
+            for _, esp in ipairs(exitDoorDrawings) do
+                if not esp.part or not esp.part.Parent then
+                    esp.box.Visible = false 
+                    esp.label.Visible = false 
+                    continue
+                end
+                
+                local pos = esp.part.Position
+                local screenPos, onScreen = Camera:WorldToViewportPoint(pos)
+                
+                if onScreen then
+                    local size = math.clamp(7000 / (Camera.CFrame.Position - pos).Magnitude, 60, 500)
+                    esp.box.Position = Vector2.new(screenPos.X - size/2, screenPos.Y - size/2)
+                    esp.box.Size = Vector2.new(size, size) 
+                    esp.box.Visible = true
+                    
+                    esp.label.Position = Vector2.new(screenPos.X, screenPos.Y - size/2 - 30) 
+                    esp.label.Visible = true
+                else
+                    esp.box.Visible = false 
+                    esp.label.Visible = false
+                end
+            end
+        end)
+    end
+end
+
+-- Загрузка настроек и активация фоновых процессов до отрисовки меню
+LoadConfig()
+if exitDoorESPEnabled then toggleExitDoorESP(true) end
+if freezePlayersEnabled then toggleFreezePlayers(true) end
+if takeBabyEnabled then toggleTakeBaby(true) end
+if tugOfWarEnabled then toggleTugOfWar(true) end
+
+-- ==============================================================================
+-- === ИСПРАВЛЕННЫЙ ESP ИГРОКОВ ===
+-- ==============================================================================
+local EspObjects = {}
+
+local function removeEsp(playerName)
+    if EspObjects[playerName] then
+        for _, drawing in pairs(EspObjects[playerName]) do
+            if drawing.Remove then 
+                drawing.Visible = false 
+                drawing:Remove() 
+            end
+        end
+        EspObjects[playerName] = nil
+    end
+end
+
+Players.PlayerRemoving:Connect(function(plr)
+    removeEsp(plr.Name)
+end)
+
+spawn(function()
+    local function toScreen(pos, Camera)
+        if not Camera then return Vector2.new(0,0), false end
+        local vp, on = Camera:WorldToViewportPoint(pos)
+        return Vector2.new(vp.X, vp.Y), on
+    end
+
+    while true do
+        local Camera = workspace.CurrentCamera
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr == player then continue end
+            
+            local pName = plr.Name
+            local char = plr.Character
+            local hum = char and char:FindFirstChild("Humanoid")
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local head = char and char:FindFirstChild("Head")
+
+            -- Если игрок мертв или модель не прогрузилась — прячем ESP
+            if not char or not hum or not root or not head or hum.Health <= 0 then
+                if EspObjects[pName] then
+                    for _, d in pairs(EspObjects[pName]) do d.Visible = false end
+                end
+                continue
+            end
+
+            local specialData = SPECIAL_PLAYERS[string.lower(pName)]
+            
+            -- Подсветка (Highlight)
+            if specialData and not char:FindFirstChild("EspHighlight") then
+                local hl = Instance.new("Highlight") 
+                hl.Name = "EspHighlight" 
+                hl.FillColor = specialData.color 
+                hl.OutlineColor = specialData.color 
+                hl.FillTransparency = 0.7 
+                hl.Parent = char
+            end
+
+            -- Создаем рамки, если их еще нет
+            if not EspObjects[pName] then
+                EspObjects[pName] = {
+                    box = Drawing.new("Square"), 
+                    name = Drawing.new("Text"), 
+                    cLabel = Drawing.new("Text"),
+                    bg = Drawing.new("Square"), 
+                    hp = Drawing.new("Square")
+                }
+                EspObjects[pName].box.Thickness = 3 
+                EspObjects[pName].box.Filled = false
+                EspObjects[pName].name.Size = 24 
+                EspObjects[pName].name.Outline = true 
+                EspObjects[pName].name.Center = true
+                EspObjects[pName].cLabel.Size = 27 
+                EspObjects[pName].cLabel.Outline = true 
+                EspObjects[pName].cLabel.Center = true
+                EspObjects[pName].bg.Filled = true 
+                EspObjects[pName].bg.Thickness = 0
+                EspObjects[pName].hp.Filled = true 
+                EspObjects[pName].hp.Thickness = 0
+            end
+
+            local e = EspObjects[pName]
+            local hPos, hVis = toScreen(head.Position, Camera)
+            local rPos, rVis = toScreen(root.Position, Camera)
+
+            if hVis and rVis then
+                local height = math.abs(hPos.Y - rPos.Y) * 2.8
+                local width = height * 0.65
+                e.box.Size = Vector2.new(width, height) 
+                e.box.Position = Vector2.new(hPos.X - width/2, hPos.Y - height*0.15)
+                e.name.Text = pName 
+                e.name.Position = Vector2.new(hPos.X, hPos.Y - 30)
+
+                if specialData then
+                    e.box.Visible = false 
+                    e.name.Visible = false 
+                    e.bg.Visible = false 
+                    e.hp.Visible = false
+                    e.cLabel.Text = specialData.text 
+                    e.cLabel.Color = specialData.color 
+                    e.cLabel.Position = Vector2.new(hPos.X, hPos.Y - 55) 
+                    e.cLabel.Visible = true
+                else
+                    e.box.Color = Color3.fromRGB(255,0,0) 
+                    e.name.Color = Color3.fromRGB(255,255,255)
+                    e.box.Visible = true 
+                    e.name.Visible = true 
+                    e.cLabel.Visible = false
+                    
+                    e.bg.Size = Vector2.new(width*0.9, 6) 
+                    e.bg.Position = Vector2.new(hPos.X - width*0.45, hPos.Y - 8) 
+                    e.bg.Color = Color3.fromRGB(40,40,40) 
+                    e.bg.Visible = true
+                    
+                    e.hp.Size = Vector2.new((width*0.9)*(hum.Health/hum.MaxHealth), 6) 
+                    e.hp.Position = e.bg.Position 
+                    e.hp.Color = Color3.fromRGB(0,255,0) 
+                    e.hp.Visible = true
+                end
+            else
+                e.box.Visible = false 
+                e.name.Visible = false 
+                e.cLabel.Visible = false 
+                e.bg.Visible = false 
+                e.hp.Visible = false
+            end
+        end
+        RunService.RenderStepped:Wait()
     end
 end)
 
-------------------------------------------------------------------
--- Данные
-------------------------------------------------------------------
-local TELEPORTS = {
-    {L("🎮 Комната Фронтмена", "🎮 Кімната Фронтмена", "🎮 Фронтмен бөлмесі", "🎮 Frontman's room"), 7944.32, 120.69, 3618.20},
-    {L("Скакалка", "Скакалка", "Секіртпе", "Jump rope"), -56.06, 119.97, 3.07},
-    {L("🛡️ Безопасная зона (Прятки)", "🛡️ Безпечна зона (Хованки)", "🛡️ Қауіпсіз аймақ (Тығылмақ)", "🛡️ Safe zone (Hide & Seek)"), -622.17, 183.55, 399.09},
-    {L("Стекло", "Скло", "Әйнек", "Glass bridge"), 1280.30, 102.11, -955.72},
-    {L("🍽️ Безопасная зона (Ужин)", "🍽️ Безпечна зона (Вечеря)", "🍽️ Қауіпсіз аймақ (Кешкі ас)", "🍽️ Safe zone (Dinner)"), 8162.46, 48.53, 23396.95},
-    {L("Лодки", "Човни", "Қайықтар", "Boats"), -2799.48, -785.78, 15508.45},
-    {L("Лодки: финиш", "Човни: фініш", "Қайықтар: мәре", "Boats: finish"), -4158.55, -788.55, 15585.78},
-}
-
-local AFK_POSITION = Vector3.new(8037.54, -20000, 3718.87)
-
--- Особые игроки (подсветка и подпись в ESP)
-local SPECIAL_PLAYERS = {
-    ["luken_god"] = {text = "Даже тут у него 12000 LvL", color = Color3.fromRGB(0, 255, 0)},
-    ["curlycheburashka"] = {text = "Викуля Красотуля", color = Color3.fromRGB(255, 105, 180)},
-    ["82lena28"] = {text = "Pidromania Dev", color = Color3.fromRGB(30, 144, 255)},
-    ["arrowennos"] = {text = "AlHiMiK", color = Color3.fromRGB(0, 100, 0)},
-}
-
--- Свои друзья: не замораживаем и подсвечиваем в списке (плюс друзья по Roblox)
-local FRIENDS_LIST = {
-    ["luken_god"] = true, ["curlycheburashka"] = true, ["82lena28"] = true,
-    ["arrowennos"] = true, ["danil7082d"] = true, ["minikokosich"] = true,
-}
-
-local friendsCache = {}
-local function isFriend(plr)
-    if FRIENDS_LIST[string.lower(plr.Name)] then return true end
-    local cached = friendsCache[plr.UserId]
-    if cached ~= nil then return cached end
-    local ok, res = pcall(function() return player:IsFriendsWith(plr.UserId) end)
-    if ok then friendsCache[plr.UserId] = res return res end
-    return false
-end
-
-------------------------------------------------------------------
--- Функции: телепорт, заморозка, магнит, АФК
-------------------------------------------------------------------
-local function teleport(x, y, z)
-    local root = myRoot()
-    if root then root.CFrame = CFrame.new(x, y, z) end
-end
-
--- Заморозка чужих игроков на точке рядом с собой (позиции фиксируются в момент включения)
-local frozen = {}
-local function setFreezePlayers(on)
-    frozen = {}
-    setHook("freezePlayers", false)
-    if not on then return true end
-    local root = myRoot()
-    if not root then return false end
-    local base = root.Position + Vector3.new(0, 0, 3)
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= player and not isFriend(plr) then
-            local r = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-            if r then r.CFrame = CFrame.new(base) frozen[plr] = base end
-        end
+-- ==============================================================================
+-- === ПРОЧИЕ УТИЛИТЫ ===
+-- ==============================================================================
+local function deleteHoneycombMain()
+    local map = Workspace:FindFirstChild("Map") if not map then return end
+    local honeycomb = map:FindFirstChild("Honeycomb") if not honeycomb then return end
+    local shapes = honeycomb:FindFirstChild("Shapes") if not shapes then return end
+    local playerShape = shapes:FindFirstChild(player.Name) if not playerShape then return end
+    for _, obj in ipairs(playerShape:GetChildren()) do 
+        if obj.Name == "Main" then obj:Destroy() end 
     end
-    setHook("freezePlayers", true, function()
-        for plr, pos in pairs(frozen) do
-            local r = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-            if r then r.CFrame = CFrame.new(pos) end
-        end
-    end)
-    return true
 end
 
-local function setSelfFreeze(on)
-    setHook("selfFreeze", false)
-    if not on then return true end
-    local root = myRoot()
-    if not root then return false end
-    local cf = root.CFrame
-    setHook("selfFreeze", true, function()
-        local r = myRoot()
-        if r then r.CFrame = cf else S.selfFreeze = false setHook("selfFreeze", false) end
-    end)
-    return true
+local function toggleAfkMode(enabled)
+    if enabled and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        player.Character.HumanoidRootPart.CFrame = CFrame.new(Vector3.new(8037.54, -20000, 3718.87))
+    end
 end
 
--- Магнит: выбранный друг постоянно телепортируется к нам
-local function setMagnet(on)
-    setHook("magnet", false)
-    if not on then return true end
-    if not S.friend then return false end
-    setHook("magnet", true, function()
-        local target = Players:FindFirstChild(S.friend)
-        local tRoot = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-        local root = myRoot()
-        if not target then S.magnet = false setHook("magnet", false) return end
-        if tRoot and root then tRoot.CFrame = CFrame.new(root.Position + Vector3.new(0, 0, 3)) end
-    end)
-    return true
-end
+local selectedFriendName = nil
+local selfFreezeEnabled = false
+local selfFreezeConnection = nil
+local friendMagnetEnabled = false
+local friendMagnetConnection = nil
 
-local function goAfk()
-    local root = myRoot()
-    if root then root.CFrame = CFrame.new(AFK_POSITION) end
-end
-
--- Спам удалённым событием (generation-счётчик вместо task.cancel)
-local function makeSpam(resolve, delay)
-    local gen = 0
-    return function(on)
-        gen = gen + 1
-        if not on then return end
-        local my = gen
-        task.spawn(function()
-            local remote = resolve()
-            if not remote then return end
-            while gen == my do
-                pcall(function() remote:FireServer() end)
-                task.wait(delay)
+local function toggleSelfFreeze(enabled)
+    selfFreezeEnabled = enabled
+    if enabled and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local freezePos = player.Character.HumanoidRootPart.CFrame
+        selfFreezeConnection = RunService.RenderStepped:Connect(function()
+            if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                player.Character.HumanoidRootPart.CFrame = freezePos
+            else 
+                toggleSelfFreeze(false) 
             end
         end)
+    else
+        if selfFreezeConnection then 
+            selfFreezeConnection:Disconnect() 
+            selfFreezeConnection = nil 
+        end
     end
 end
 
-local setBabySpam = makeSpam(function()
-    local remotes = RepStor:WaitForChild("Remotes", 5)
-    return remotes and remotes:WaitForChild("BabyAction", 5)
-end, 0.1)
-
-local setTugSpam = makeSpam(function()
-    local map = Workspace:WaitForChild("Map", 5)
-    local tow = map and map:WaitForChild("TugOfWar", 5)
-    local remotes = tow and tow:WaitForChild("Remotes", 5)
-    return remotes and remotes:WaitForChild("Tester228505", 5)
-end, 1 / 30)
-
-------------------------------------------------------------------
--- Клоны на мосту (клиентские, исчезают через 2 минуты)
-------------------------------------------------------------------
-local MY_USER_ID = 1923012479
-local bridgeClones = {}
-local cleanupScheduled = false
-
-local BRIDGE_POSITIONS = {}
-for i = 0, 9 do
-    local z = -1071 + i * 10
-    BRIDGE_POSITIONS[#BRIDGE_POSITIONS + 1] = Vector3.new(1276, 100.6, z)
-    BRIDGE_POSITIONS[#BRIDGE_POSITIONS + 1] = Vector3.new(1286, 100.6, z)
-end
-
-local function cleanupClones()
-    for _, m in ipairs(bridgeClones) do
-        if m and m.Parent then m:Destroy() end
+local function toggleFriendMagnet(enabled)
+    friendMagnetEnabled = enabled
+    if enabled and selectedFriendName then
+        friendMagnetConnection = RunService.RenderStepped:Connect(function()
+            local targetPlr = Players:FindFirstChild(selectedFriendName)
+            if not targetPlr then toggleFriendMagnet(false) return end
+            if player.Character and targetPlr.Character then
+                local myRoot = player.Character:FindFirstChild("HumanoidRootPart")
+                local targetRoot = targetPlr.Character:FindFirstChild("HumanoidRootPart")
+                if myRoot and targetRoot then
+                    targetRoot.CFrame = CFrame.new(myRoot.Position + Vector3.new(0, 0, 3))
+                end
+            end
+        end)
+    else
+        if friendMagnetConnection then 
+            friendMagnetConnection:Disconnect() 
+            friendMagnetConnection = nil 
+        end
     end
-    bridgeClones = {}
 end
 
-local function spawnClone(position, index)
-    local ok, model = pcall(function() return Players:CreateHumanoidModelFromUserId(MY_USER_ID) end)
-    if not ok or not model then return false end
-    model.Name = "Pidro_Bridge_" .. index
-    model.Parent = Workspace
-    local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Torso") or model:FindFirstChildWhichIsA("BasePart")
-    if not root then model:Destroy() return false end
-    model.PrimaryPart = root
-    root.CFrame = CFrame.new(position.X, position.Y + 2, position.Z)
-    new("Highlight", {FillColor = Color3.fromRGB(255, 0, 0), OutlineColor = Color3.fromRGB(255, 0, 0), FillTransparency = 0.5, Adornee = model}, model)
-    for _, d in ipairs(model:GetDescendants()) do
-        if d:IsA("BasePart") then d.CanCollide = false
-        elseif d:IsA("Tool") then d:Destroy() end
-    end
-    bridgeClones[#bridgeClones + 1] = model
-    return true
-end
-
-local function spawnAllClones()
-    if #bridgeClones > 0 then cleanupClones() task.wait(0.5) end
-    for i, pos in ipairs(BRIDGE_POSITIONS) do
-        spawnClone(pos, i)
+local function spawnAllBridgeClones()
+    local bridgePositions = {
+        Vector3.new(1276, 100.6, -1071), Vector3.new(1286, 100.6, -1071), Vector3.new(1276, 100.6, -1061), Vector3.new(1286, 100.6, -1061),
+        Vector3.new(1276, 100.6, -1051), Vector3.new(1286, 100.6, -1051), Vector3.new(1276, 100.6, -1041), Vector3.new(1286, 100.6, -1041),
+        Vector3.new(1276, 100.6, -1031), Vector3.new(1286, 100.6, -1031), Vector3.new(1276, 100.6, -1021), Vector3.new(1286, 100.6, -1021),
+        Vector3.new(1276, 100.6, -1011), Vector3.new(1286, 100.6, -1011), Vector3.new(1276, 100.6, -1001), Vector3.new(1286, 100.6, -1001),
+        Vector3.new(1276, 100.6, -991),  Vector3.new(1286, 100.6, -991),  Vector3.new(1276, 100.6, -981),  Vector3.new(1286, 100.6, -981)
+    }
+    for index, pos in ipairs(bridgePositions) do
+        pcall(function()
+            local model = Players:CreateHumanoidModelFromUserId(1923012479)
+            if model then
+                model.Parent = Workspace
+                local root = model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("Torso")
+                if root then
+                    model.PrimaryPart = root
+                    root.CFrame = CFrame.new(pos.X, pos.Y + 2, pos.Z)
+                    
+                    local hl = Instance.new("Highlight") 
+                    hl.FillColor = Color3.fromRGB(255,0,0) 
+                    hl.FillTransparency = 0.5 
+                    hl.Parent = model
+                    
+                    for _, p in ipairs(model:GetDescendants()) do 
+                        if p:IsA("BasePart") then p.CanCollide = false end 
+                    end
+                    task.delay(120, function() model:Destroy() end)
+                else 
+                    model:Destroy() 
+                end
+            end
+        end)
         task.wait(0.05)
     end
-    if not cleanupScheduled then
-        cleanupScheduled = true
-        task.delay(120, function() cleanupClones() cleanupScheduled = false end)
-    end
 end
 
-------------------------------------------------------------------
--- ESP игроков (один общий RenderStepped) + подсветка особых игроков
-------------------------------------------------------------------
-local hasDrawing = (Drawing and Drawing.new) and true or false
-local espObjects, highlights = {}, {}
-local WHITE, RED, GREEN = Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 0, 0), Color3.fromRGB(0, 255, 0)
+-- ==============================================================================
+-- === КОМПОНЕНТЫ ИНТЕРФЕЙСА ===
+-- ==============================================================================
+local function createToggleSwitch(parent, label, initialEnabled, onToggle)
+    local switchFrame = Instance.new("Frame")
+    switchFrame.Size = UDim2.new(1, -10 * 1.5, 0, 30 * 1.5) 
+    switchFrame.Position = UDim2.new(0, 5 * 1.5, 0, 0)
+    switchFrame.BackgroundColor3 = Color3.fromRGB(60, 60, 80) 
+    switchFrame.Parent = parent
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6 * 1.5)
+    corner.Parent = switchFrame
 
-local function newText(size)
-    local t = Drawing.new("Text")
-    t.Outline, t.OutlineColor, t.Center, t.Size, t.Font, t.Visible = true, Color3.new(0, 0, 0), true, size, 2, false
-    return t
-end
+    local lbl = Instance.new("TextLabel")
+    lbl.Text = label 
+    lbl.Size = UDim2.new(0, 180 * 1.5, 1, 0) 
+    lbl.Position = UDim2.new(0, 5 * 1.5, 0, 0)
+    lbl.BackgroundTransparency = 1 
+    lbl.TextColor3 = Color3.fromRGB(240, 240, 255) 
+    lbl.Font = Enum.Font.GothamSemibold
+    lbl.TextSize = 14 * 1.5 
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = switchFrame
 
-local function newEsp()
-    local e = {box = Drawing.new("Square"), name = newText(24), label = newText(27),
-        hpBg = Drawing.new("Square"), hp = Drawing.new("Square")}
-    e.box.Color, e.box.Thickness, e.box.Filled, e.box.Visible = RED, 3, false, false
-    e.hpBg.Color, e.hpBg.Filled, e.hpBg.Thickness, e.hpBg.Visible = Color3.fromRGB(40, 40, 40), true, 0, false
-    e.hp.Color, e.hp.Filled, e.hp.Thickness, e.hp.Visible = GREEN, true, 0, false
-    return e
-end
+    local toggleBg = Instance.new("Frame")
+    toggleBg.Size = UDim2.new(0, 40 * 1.5, 0, 20 * 1.5) 
+    toggleBg.Position = UDim2.new(1, -45 * 1.5, 0.5, -10 * 1.5)
+    toggleBg.Parent = switchFrame
+    
+    local cornerBg = Instance.new("UICorner")
+    cornerBg.CornerRadius = UDim.new(0, 10 * 1.5)
+    cornerBg.Parent = toggleBg
 
-local function hideEsp(e)
-    e.box.Visible, e.name.Visible, e.label.Visible, e.hp.Visible, e.hpBg.Visible = false, false, false, false, false
-end
+    local toggleKnob = Instance.new("Frame")
+    toggleKnob.Size = UDim2.new(0, 16 * 1.5, 0, 16 * 1.5) 
+    toggleKnob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    toggleKnob.Parent = toggleBg
+    
+    local cornerKnob = Instance.new("UICorner")
+    cornerKnob.CornerRadius = UDim.new(0, 8 * 1.5)
+    cornerKnob.Parent = toggleKnob
 
-local function removeEsp(plr)
-    local e = espObjects[plr]
-    if e then
-        for _, d in pairs(e) do pcall(function() d:Remove() end) end
-        espObjects[plr] = nil
-    end
-    local h = highlights[plr]
-    if h then h:Destroy() highlights[plr] = nil end
-end
-
-local function applyHighlight(plr)
-    local special = SPECIAL_PLAYERS[string.lower(plr.Name)]
-    local char = plr.Character
-    if not (special and char) then return end
-    local h = highlights[plr]
-    if not (h and h.Parent and h.Adornee == char) then
-        if h then h:Destroy() end
-        h = new("Highlight", {OutlineTransparency = 0, FillTransparency = 0.7, Adornee = char}, char)
-        highlights[plr] = h
-    end
-    h.OutlineColor, h.FillColor = special.color, special.color
-end
-
-local function updateEsp(plr, cam)
-    local char = plr.Character
-    local head = char and char:FindFirstChild("Head")
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    local hum = char and char:FindFirstChild("Humanoid")
-    local e = espObjects[plr]
-    if not (head and root and hum) then
-        if e then hideEsp(e) end
-        return
-    end
-    local hv, hVis = cam:WorldToViewportPoint(head.Position)
-    local _, rVis = cam:WorldToViewportPoint(root.Position)
-    if not (hVis and rVis) then
-        if e then hideEsp(e) end
-        return
-    end
-    if not e then e = newEsp() espObjects[plr] = e end
-
-    local special = SPECIAL_PLAYERS[string.lower(plr.Name)]
-    local rv = cam:WorldToViewportPoint(root.Position)
-    local height = math.abs(hv.Y - rv.Y) * 2.8
-    local width = height * 0.65
-    e.box.Color = special and special.color or RED
-    e.box.Size = Vector2.new(width, height)
-    e.box.Position = Vector2.new(hv.X - width / 2, hv.Y - height * 0.15)
-    e.name.Text, e.name.Color = plr.Name, special and special.color or WHITE
-    e.name.Position = Vector2.new(hv.X, hv.Y - 30)
-
-    if special then
-        e.box.Visible, e.name.Visible, e.hp.Visible, e.hpBg.Visible = false, false, false, false
-        e.label.Text, e.label.Color = special.text, special.color
-        e.label.Position = Vector2.new(hv.X, hv.Y - 55)
-        e.label.Visible = true
-    else
-        e.label.Visible = false
-        e.box.Visible, e.name.Visible, e.hp.Visible, e.hpBg.Visible = true, true, true, true
-        local pct = hum.MaxHealth > 0 and math.clamp(hum.Health / hum.MaxHealth, 0, 1) or 0
-        local barW = width * 0.9
-        e.hp.Color = pct < 0.3 and Color3.fromRGB(255, 50, 50) or GREEN
-        e.hpBg.Size, e.hpBg.Position = Vector2.new(barW, 6), Vector2.new(hv.X - barW / 2, hv.Y - 8)
-        e.hp.Size, e.hp.Position = Vector2.new(barW * pct, 6), e.hpBg.Position
-    end
-end
-
-local function watchPlayer(plr)
-    if plr == player then return end
-    track(plr.CharacterAdded:Connect(function() task.wait(0.5) applyHighlight(plr) end))
-    applyHighlight(plr)
-end
-
-for _, plr in ipairs(Players:GetPlayers()) do watchPlayer(plr) end
-track(Players.PlayerAdded:Connect(watchPlayer))
-track(Players.PlayerRemoving:Connect(removeEsp))
-
-if hasDrawing then
-    track(RunService.RenderStepped:Connect(function()
-        local cam = Workspace.CurrentCamera
-        if not cam then return end
-        for _, plr in ipairs(Players:GetPlayers()) do
-            if plr ~= player then updateEsp(plr, cam) end
+    local isEnabled = initialEnabled
+    
+    local function updateToggle()
+        if isEnabled then
+            toggleBg.BackgroundColor3 = Color3.fromRGB(50, 100, 255) 
+            toggleKnob.Position = UDim2.new(1, -18 * 1.5, 0.5, -8 * 1.5)
+        else
+            toggleBg.BackgroundColor3 = Color3.fromRGB(80, 80, 90) 
+            toggleKnob.Position = UDim2.new(0, 2 * 1.5, 0.5, -8 * 1.5)
         end
-    end))
-end
-
-------------------------------------------------------------------
--- ESP выхода (ExitDoor)
-------------------------------------------------------------------
-local exitDrawings = {}
-
-local function clearExitEsp()
-    setHook("exitEsp", false)
-    for _, d in ipairs(exitDrawings) do
-        pcall(function() d.box:Remove() d.label:Remove() end)
     end
-    exitDrawings = {}
+    updateToggle()
+
+    switchFrame.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            isEnabled = not isEnabled
+            onToggle(isEnabled)
+            updateToggle()
+        end
+    end)
+    return switchFrame
 end
 
-local function setExitEsp(on)
-    clearExitEsp()
-    if not on or not hasDrawing then return end
-    local root = Workspace:FindFirstChild("Map")
-    root = root and root:FindFirstChild("HideNSeek")
-    root = root and root:FindFirstChild("Elements") or Workspace
-    for _, obj in ipairs(root:GetDescendants()) do
-        if obj.Name == "ExitDoor" then
-            local part = obj:FindFirstChildWhichIsA("BasePart")
-            if part then
-                local i = #exitDrawings + 1
-                local box = Drawing.new("Square")
-                box.Color, box.Thickness, box.Filled, box.Visible = GREEN, 4, false, false
-                local label = newText(24)
-                label.Text, label.Color = string.format(T("exitLabel"), i), Color3.fromRGB(50, 255, 50)
-                exitDrawings[i] = {part = part, box = box, label = label}
+local function getPlayerListForDropdown()
+    local list = {}
+    for _, plr in ipairs(Players:GetPlayers()) do 
+        if plr ~= player then table.insert(list, plr.Name) end 
+    end
+    table.sort(list) 
+    return list
+end
+
+local function createFriendDropdown(parent, label, yPosition, onSelect)
+    local frame = Instance.new("Frame") 
+    frame.Size = UDim2.new(1, -10, 0, 180) 
+    frame.Position = UDim2.new(0, 5, 0, yPosition) 
+    frame.BackgroundColor3 = Color3.fromRGB(60, 60, 80) 
+    frame.Parent = parent
+    
+    local fCorner = Instance.new("UICorner")
+    fCorner.CornerRadius = UDim.new(0, 6)
+    fCorner.Parent = frame
+    
+    local lbl = Instance.new("TextLabel") 
+    lbl.Text = label 
+    lbl.Size = UDim2.new(1, -10, 0, 20) 
+    lbl.Position = UDim2.new(0, 5, 0, 2) 
+    lbl.BackgroundTransparency = 1 
+    lbl.TextColor3 = Color3.fromRGB(200, 200, 255) 
+    lbl.Font = Enum.Font.GothamSemibold 
+    lbl.TextSize = 16 
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = frame
+    
+    local scroll = Instance.new("ScrollingFrame") 
+    scroll.Size = UDim2.new(1, -10, 1, -25) 
+    scroll.Position = UDim2.new(0, 5, 0, 22) 
+    scroll.BackgroundTransparency = 1 
+    scroll.ScrollBarThickness = 4
+    scroll.Parent = frame
+    
+    local layout = Instance.new("UIListLayout") 
+    layout.Padding = UDim.new(0, 2)
+    layout.Parent = scroll
+
+    local function refreshList()
+        for _, child in ipairs(scroll:GetChildren()) do 
+            if child:IsA("GuiObject") then child:Destroy() end 
+        end
+        local count = 0
+        for _, name in ipairs(getPlayerListForDropdown()) do
+            local btn = Instance.new("TextButton") 
+            btn.Text = name 
+            btn.Size = UDim2.new(1, 0, 0, 25) 
+            btn.BackgroundColor3 = Color3.fromRGB(50, 50, 70) 
+            btn.TextColor3 = Color3.fromRGB(255, 255, 255) 
+            btn.Font = Enum.Font.Gotham 
+            btn.TextSize = 14 
+            btn.Parent = scroll
+            
+            local bCorner = Instance.new("UICorner")
+            bCorner.CornerRadius = UDim.new(0, 4)
+            bCorner.Parent = btn
+            
+            if isFriend(name) then 
+                btn.BackgroundColor3 = Color3.fromRGB(30, 120, 30) 
+                btn.TextColor3 = Color3.fromRGB(200, 255, 200) 
             end
-        end
-    end
-    if #exitDrawings == 0 then return end
-    setHook("exitEsp", true, function()
-        local cam = Workspace.CurrentCamera
-        if not cam then return end
-        for _, d in ipairs(exitDrawings) do
-            local pos = d.part.Parent and d.part.Position
-            local sp, onScreen
-            if pos then sp, onScreen = cam:WorldToViewportPoint(pos) end
-            if onScreen then
-                local size = math.clamp(7000 / (cam.CFrame.Position - pos).Magnitude, 60, 500)
-                d.box.Position, d.box.Size, d.box.Visible = Vector2.new(sp.X - size / 2, sp.Y - size / 2), Vector2.new(size, size), true
-                d.label.Position, d.label.Visible = Vector2.new(sp.X, sp.Y - size / 2 - 30), true
-            else
-                d.box.Visible, d.label.Visible = false, false
+            
+            if name == selectedFriendName then 
+                btn.BorderColor3 = Color3.fromRGB(255, 255, 255) 
+                btn.BorderSizePixel = 2 
+            else 
+                btn.BorderSizePixel = 0 
             end
+            
+            btn.MouseButton1Click:Connect(function() 
+                selectedFriendName = name 
+                refreshList() 
+                onSelect(name) 
+            end)
+            count = count + 1
         end
+        scroll.CanvasSize = UDim2.new(0, 0, 0, count * 27)
+    end
+    refreshList() 
+    return frame, refreshList
+end
+
+-- ==============================================================================
+-- === MAIN GUI ===
+-- ==============================================================================
+local screenGui, mainFrame, contentContainer, leftPanel, minimizedFrame
+
+local function rebuildGUI()
+    if screenGui then screenGui:Destroy() end
+    
+    screenGui = Instance.new("ScreenGui") 
+    screenGui.Name = "PidromaniaHub" 
+    screenGui.ResetOnSpawn = false 
+    screenGui.Parent = player:WaitForChild("PlayerGui")
+
+    minimizedFrame = Instance.new("Frame") 
+    minimizedFrame.Size = UDim2.new(0, 120, 0, 30) 
+    minimizedFrame.Position = UDim2.new(0, 10, 0, 10) 
+    minimizedFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40) 
+    minimizedFrame.Visible = false 
+    minimizedFrame.Active = true 
+    minimizedFrame.Draggable = true
+    minimizedFrame.Parent = screenGui
+    
+    local minCorner = Instance.new("UICorner")
+    minCorner.CornerRadius = UDim.new(0, 6)
+    minCorner.Parent = minimizedFrame
+    
+    local minLbl = Instance.new("TextLabel") 
+    minLbl.Text = "Squid Game X" 
+    minLbl.Size = UDim2.new(1,0,1,0) 
+    minLbl.BackgroundTransparency = 1 
+    minLbl.TextColor3 = Color3.fromRGB(220,220,255) 
+    minLbl.Font = Enum.Font.GothamBold 
+    minLbl.TextSize = 14
+    minLbl.Parent = minimizedFrame
+    
+    minimizedFrame.InputBegan:Connect(function(inp) 
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 then 
+            mainFrame.Visible = true 
+            minimizedFrame.Visible = false 
+        end 
     end)
-end
 
-------------------------------------------------------------------
--- UI (такой же, как в хабе SBO:R)
-------------------------------------------------------------------
-local UI = {}
-local pageOrder = 0
-local COL_BTN, COL_TXT, COL_TITLE = Color3.fromRGB(60, 60, 80), Color3.fromRGB(240, 240, 255), Color3.fromRGB(200, 200, 255)
-local COL_ACTIVE = Color3.fromRGB(50, 120, 70)
-local screenGuiMain
+    mainFrame = Instance.new("Frame") 
+    mainFrame.Size = UDim2.new(0, 800*1.5, 0, 500*1.5) 
+    mainFrame.Position = UDim2.new(0.5, -(800*1.5)/2, 0.5, -(500*1.5)/2) 
+    mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 25) 
+    mainFrame.Active = true 
+    mainFrame.Draggable = true
+    mainFrame.Parent = screenGui
+    
+    local mainCorner = Instance.new("UICorner")
+    mainCorner.CornerRadius = UDim.new(0, 10)
+    mainCorner.Parent = mainFrame
 
-local function put(obj)
-    pageOrder = pageOrder + 1
-    obj.LayoutOrder = pageOrder
-    obj.Parent = UI.content
-    return obj
-end
+    local header = Instance.new("Frame") 
+    header.Size = UDim2.new(1, 0, 0, 35*1.5) 
+    header.BackgroundColor3 = Color3.fromRGB(30, 30, 40) 
+    header.Parent = mainFrame
+    
+    local hCorner = Instance.new("UICorner")
+    hCorner.CornerRadius = UDim.new(0, 6)
+    hCorner.Parent = header
+    
+    local title = Instance.new("TextLabel") 
+    title.Text = T("hubTitle") 
+    title.Position = UDim2.new(0, 10, 0, 0) 
+    title.BackgroundTransparency = 1 
+    title.TextColor3 = Color3.fromRGB(220, 220, 255) 
+    title.Font = Enum.Font.GothamBold 
+    title.TextSize = 14*1.5 
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Size = UDim2.new(0, TextService:GetTextSize(title.Text, title.TextSize, title.Font, Vector2.new(math.huge, math.huge)).X, 1, 0)
+    title.Parent = header
+    
+    local author = Instance.new("TextLabel") 
+    author.Text = "  " .. T("byAuthor") 
+    author.Size = UDim2.new(0, 0, 1, 0) 
+    author.Position = UDim2.new(0, 10 + title.Size.X.Offset, 0, 0) 
+    author.BackgroundTransparency = 1 
+    author.TextColor3 = Color3.fromRGB(150, 150, 180) 
+    author.Font = Enum.Font.GothamSemibold 
+    author.TextSize = 12*1.5 
+    author.TextXAlignment = Enum.TextXAlignment.Left
+    author.Parent = header
+    
+    local minBtn = Instance.new("TextButton") 
+    minBtn.Text = "--" 
+    minBtn.Size = UDim2.new(0, 30, 0, 30) 
+    minBtn.Position = UDim2.new(1, -35, 0, 2) 
+    minBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) 
+    minBtn.TextColor3 = Color3.fromRGB(255, 255, 255) 
+    minBtn.Font = Enum.Font.GothamBold 
+    minBtn.TextSize = 18
+    minBtn.Parent = header
+    
+    minBtn.MouseButton1Click:Connect(function() 
+        mainFrame.Visible = false 
+        minimizedFrame.Visible = true 
+    end)
 
-local function clearContent()
-    for _, c in ipairs(UI.content:GetChildren()) do
-        if c:IsA("GuiObject") then c:Destroy() end
-    end
-    pageOrder = 0
-end
+    leftPanel = Instance.new("Frame") 
+    leftPanel.Size = UDim2.new(0, 200*1.5, 1, -35*1.5) 
+    leftPanel.Position = UDim2.new(0, 0, 0, 35*1.5) 
+    leftPanel.BackgroundColor3 = Color3.fromRGB(25, 25, 30) 
+    leftPanel.Parent = mainFrame
+    
+    local lCorner = Instance.new("UICorner")
+    lCorner.CornerRadius = UDim.new(0, 8)
+    lCorner.Parent = leftPanel
+    
+    local rightPanel = Instance.new("Frame") 
+    rightPanel.Size = UDim2.new(1, -210*1.5, 1, -35*1.5) 
+    rightPanel.Position = UDim2.new(0, 210*1.5, 0, 35*1.5) 
+    rightPanel.BackgroundColor3 = Color3.fromRGB(30, 30, 35) 
+    rightPanel.Parent = mainFrame
+    
+    local rCorner = Instance.new("UICorner")
+    rCorner.CornerRadius = UDim.new(0, 8)
+    rCorner.Parent = rightPanel
+    
+    contentContainer = Instance.new("ScrollingFrame") 
+    contentContainer.Size = UDim2.new(1, -10, 1, -10) 
+    contentContainer.Position = UDim2.new(0, 5, 0, 5) 
+    contentContainer.BackgroundTransparency = 1 
+    contentContainer.ScrollBarThickness = 4
+    contentContainer.Parent = rightPanel
+    
+    local cCorner = Instance.new("UICorner")
+    cCorner.CornerRadius = UDim.new(0, 6)
+    cCorner.Parent = contentContainer
 
-local function title(text, color)
-    return put(new("TextLabel", {Text = text, Size = UDim2.new(1, 0, 0, 37.5), BackgroundTransparency = 1, TextColor3 = color or COL_TITLE, Font = Enum.Font.GothamBold, TextSize = 21}))
-end
+    local function clearContent() 
+        for _, c in ipairs(contentContainer:GetChildren()) do 
+            if c:IsA("GuiObject") then c:Destroy() end 
+        end 
+        contentContainer.CanvasSize = UDim2.new(0, 0, 0, 0) 
+    end 
 
-local function note(text, color)
-    return put(new("TextLabel", {Text = text, Size = UDim2.new(1, -15, 0, 30), BackgroundTransparency = 1, TextColor3 = color or Color3.fromRGB(180, 180, 220), Font = Enum.Font.GothamSemibold, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true}))
-end
-
-local function button(text, cb, color)
-    local b = new("TextButton", {Text = text, Size = UDim2.new(1, -15, 0, 45), BackgroundColor3 = color or COL_BTN, TextColor3 = COL_TXT, Font = Enum.Font.GothamSemibold, TextSize = 21, AutoButtonColor = true})
-    round(b, 9)
-    b.MouseButton1Click:Connect(cb)
-    return put(b)
-end
-
-local function toggle(label, initial, onToggle)
-    local frame = new("Frame", {Size = UDim2.new(1, -15, 0, 45), BackgroundColor3 = COL_BTN, BorderSizePixel = 0})
-    round(frame, 9)
-    new("TextLabel", {Text = label, Size = UDim2.new(1, -90, 1, 0), Position = UDim2.new(0, 7.5, 0, 0), BackgroundTransparency = 1, TextColor3 = COL_TXT, Font = Enum.Font.GothamSemibold, TextSize = 21, TextXAlignment = Enum.TextXAlignment.Left}, frame)
-    local bg = new("Frame", {Size = UDim2.new(0, 60, 0, 30), Position = UDim2.new(1, -67.5, 0.5, -15), BorderSizePixel = 0}, frame)
-    round(bg, 15)
-    local knob = new("Frame", {Size = UDim2.new(0, 24, 0, 24), BorderSizePixel = 0}, bg)
-    round(knob, 12)
-    local enabled = initial
-    local function refresh()
-        bg.BackgroundColor3 = enabled and Color3.fromRGB(50, 100, 255) or Color3.fromRGB(80, 80, 90)
-        knob.BackgroundColor3 = enabled and Color3.new(1, 1, 1) or Color3.fromRGB(200, 200, 200)
-        knob.Position = enabled and UDim2.new(1, -27, 0.5, -12) or UDim2.new(0, 3, 0.5, -12)
-    end
-    refresh()
-    frame.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            enabled = not enabled
-            onToggle(enabled)
-            refresh()
+    local function showTeleports()
+        clearContent()
+        local lbl = Instance.new("TextLabel") 
+        lbl.Text = T("teleports") 
+        lbl.Size = UDim2.new(1, 0, 0, 25*1.5) 
+        lbl.BackgroundTransparency = 1 
+        lbl.TextColor3 = Color3.fromRGB(200, 200, 255) 
+        lbl.Font = Enum.Font.GothamBold 
+        lbl.TextSize = 14*1.5
+        lbl.Parent = contentContainer
+        
+        for i, data in ipairs(CUSTOM_TELEPORTS) do
+            local key, x, y, z = unpack(data)
+            local btn = Instance.new("TextButton") 
+            btn.Text = T(key) 
+            btn.Size = UDim2.new(1, -10, 0, 30*1.5) 
+            btn.Position = UDim2.new(0, 5, 0, 30*1.5 + (i-1)*35*1.5) 
+            btn.BackgroundColor3 = Color3.fromRGB(60, 60, 80) 
+            btn.TextColor3 = Color3.fromRGB(240, 240, 255) 
+            btn.Font = Enum.Font.GothamSemibold 
+            btn.TextSize = 14*1.5 
+            btn.AutoButtonColor = true
+            btn.Parent = contentContainer
+            
+            local bCorner = Instance.new("UICorner")
+            bCorner.CornerRadius = UDim.new(0, 6)
+            bCorner.Parent = btn
+            
+            btn.MouseButton1Click:Connect(function() teleport(x,y,z) end)
         end
-    end)
-    put(frame)
-    return frame, function(state) enabled = state refresh() end
-end
-
--- Переключатель с проверкой: если действие не удалось (нет персонажа/друга) - возвращаем в выключенное
-local function checkedToggle(label, initial, key, action)
-    local _, set
-    _, set = toggle(label, initial, function(on)
-        S[key] = on
-        if action(on) == false then S[key] = false set(false) end
-    end)
-end
-
-------------------------------------------------------------------
--- UI: страницы
-------------------------------------------------------------------
-local function showTeleports()
-    clearContent()
-    title(T("teleports"))
-    for _, d in ipairs(TELEPORTS) do
-        local x, y, z = d[2], d[3], d[4]
-        button(N(d[1]), function() teleport(x, y, z) end)
-    end
-end
-
-local function showUtilities()
-    clearContent()
-    title(T("utilities"))
-    button("🎭 " .. T("cloneBridgeLabel"), function() task.spawn(spawnAllClones) end, Color3.fromRGB(80, 50, 100))
-    toggle(T("exitDoorLabel"), S.exitEsp, function(on) S.exitEsp = on setExitEsp(on) end)
-    checkedToggle(T("teleportPlayersLabel"), S.freezePlayers, "freezePlayers", setFreezePlayers)
-    toggle(T("takeBabyLabel"), S.baby, function(on) S.baby = on setBabySpam(on) end)
-    toggle(T("tugOfWarLabel"), S.tug, function(on) S.tug = on setTugSpam(on) end)
-    button("🌌 " .. T("afkLabel"), goAfk)
-end
-
-local function showSaveFriend()
-    clearContent()
-    title(T("instruction"))
-    note(T("selectFriendLabel"))
-
-    -- Список игроков в прокручиваемой рамке; друзья зелёные, выбранный с рамкой
-    local list = put(new("ScrollingFrame", {Size = UDim2.new(1, -15, 0, 180), BackgroundColor3 = Color3.fromRGB(40, 40, 50), BorderSizePixel = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 4}))
-    round(list, 9)
-    new("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, list)
-    new("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}, list)
-
-    local plrs = {}
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= player then plrs[#plrs + 1] = plr end
-    end
-    table.sort(plrs, function(a, b) return a.Name < b.Name end)
-    if #plrs == 0 then
-        new("TextLabel", {Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = T("noPlayers"), TextColor3 = Color3.fromRGB(180, 180, 200), Font = Enum.Font.Gotham, TextSize = 16}, list)
-    end
-    for _, plr in ipairs(plrs) do
-        local friend = isFriend(plr)
-        local b = new("TextButton", {Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = friend and Color3.fromRGB(30, 120, 30) or Color3.fromRGB(50, 50, 70),
-            TextColor3 = friend and Color3.fromRGB(200, 255, 200) or Color3.new(1, 1, 1), Text = plr.Name, Font = Enum.Font.Gotham, TextSize = 18}, list)
-        round(b, 6)
-        if plr.Name == S.friend then new("UIStroke", {Color = Color3.new(1, 1, 1), Thickness = 2}, b) end
-        b.MouseButton1Click:Connect(function() S.friend = plr.Name showSaveFriend() end)
+        contentContainer.CanvasSize = UDim2.new(0, 0, 0, #CUSTOM_TELEPORTS * 35*1.5 + 40)
     end
 
-    checkedToggle(T("freezeSelfLabel"), S.selfFreeze, "selfFreeze", setSelfFreeze)
-    note(T("danceHint"), Color3.fromRGB(255, 200, 100))
-    checkedToggle(T("tpFriendLabel"), S.magnet, "magnet", setMagnet)
-end
-
-local function showSettings()
-    clearContent()
-    title(T("languageLabel"))
-    for _, code in ipairs({"ru", "uk", "kk", "en"}) do
-        button(T("lang_" .. code), function()
-            S.language = code
-            SaveConfig()
-            UI.rebuild()
-        end, code == S.language and COL_ACTIVE or nil)
-    end
-end
-
-------------------------------------------------------------------
--- UI: главное окно
-------------------------------------------------------------------
-function UI.rebuild()
-    if screenGuiMain then screenGuiMain:Destroy() end
-    screenGuiMain = new("ScreenGui", {Name = "PidromaniaHub_SquidGame", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, playerGui)
-    ApplyMobileScale(screenGuiMain, 1250)
-
-    local main = new("Frame", {Size = UDim2.new(0, 1200, 0, 750), Position = UDim2.new(0.5, -600, 0.5, -375), BackgroundColor3 = Color3.fromRGB(20, 20, 25), BorderSizePixel = 0, Active = true}, screenGuiMain)
-    round(main, 15)
-    local mini = new("Frame", {Size = UDim2.new(0, 150, 0, 45), Position = UDim2.new(0, 10, 0, 10), BackgroundColor3 = Color3.fromRGB(30, 30, 40), BorderSizePixel = 0, Visible = false, Active = true}, screenGuiMain)
-    round(mini, 9)
-    MakeDraggableTouch(mini, mini)
-    new("TextLabel", {Text = "Pidromania Hub", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, TextColor3 = COL_TITLE, Font = Enum.Font.GothamBold, TextSize = 18}, mini)
-    mini.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            main.Visible, mini.Visible = true, false
+    local function showSettings()
+        clearContent()
+        local lbl = Instance.new("TextLabel") 
+        lbl.Text = T("languageLabel") 
+        lbl.Size = UDim2.new(1, 0, 0, 25*1.5) 
+        lbl.BackgroundTransparency = 1 
+        lbl.TextColor3 = Color3.fromRGB(200, 200, 255) 
+        lbl.Font = Enum.Font.GothamBold 
+        lbl.TextSize = 14*1.5
+        lbl.Parent = contentContainer
+        
+        local langs = { {code="ru", name=T("lang_ru")}, {code="uk", name=T("lang_uk")}, {code="kk", name=T("lang_kk")}, {code="en", name=T("lang_en")} }
+        local y = 30*1.5
+        
+        for _, lang in ipairs(langs) do
+            local btn = Instance.new("TextButton") 
+            btn.Text = lang.name 
+            btn.Size = UDim2.new(1, -10, 0, 30*1.5) 
+            btn.Position = UDim2.new(0, 5, 0, y) 
+            btn.BackgroundColor3 = Color3.fromRGB(60, 60, 80) 
+            btn.TextColor3 = Color3.fromRGB(240, 240, 255) 
+            btn.Font = Enum.Font.GothamSemibold 
+            btn.TextSize = 14*1.5
+            btn.Parent = contentContainer
+            
+            local bCorner = Instance.new("UICorner")
+            bCorner.CornerRadius = UDim.new(0, 6)
+            bCorner.Parent = btn
+            
+            btn.MouseButton1Click:Connect(function()
+                currentLang = lang.code
+                SaveConfig()
+                rebuildGUI()
+            end)
+            y = y + 35*1.5
         end
-    end)
-    UI.main, UI.mini = main, mini
-
-    -- Шапка
-    local header = new("Frame", {Size = UDim2.new(1, 0, 0, 52.5), BackgroundColor3 = Color3.fromRGB(30, 30, 40), BorderSizePixel = 0, Active = true}, main)
-    round(header, 9)
-    MakeDraggableTouch(header, main)
-    local titleLbl = new("TextLabel", {Text = T("hubTitle"), Font = Enum.Font.GothamBold, TextSize = 21, BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(220, 220, 255), Position = UDim2.new(0, 5, 0, 10.5)}, header)
-    local ts = TextService:GetTextSize(titleLbl.Text, 21, Enum.Font.GothamBold, Vector2.new(math.huge, math.huge))
-    titleLbl.Size = UDim2.new(0, ts.X * 1.1, 0, 30)
-    local authorLbl = new("TextLabel", {Text = T("byAuthor"), Font = Enum.Font.GothamSemibold, TextSize = 18, BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(150, 150, 180)}, header)
-    local as = TextService:GetTextSize(authorLbl.Text, 18, Enum.Font.GothamSemibold, Vector2.new(math.huge, math.huge))
-    authorLbl.Size = UDim2.new(0, as.X * 1.1, 0, 30)
-    authorLbl.Position = UDim2.new(0, 5 + ts.X * 1.1 - 15, 0, 10.5)
-    local minBtn = new("TextButton", {Text = "—", Size = UDim2.new(0, 37.5, 0, 37.5), Position = UDim2.new(1, -45, 0, 7.5), BackgroundColor3 = Color3.fromRGB(60, 60, 70), TextColor3 = Color3.new(1, 1, 1), Font = Enum.Font.GothamBold, TextSize = 21}, header)
-    minBtn.MouseButton1Click:Connect(function() main.Visible, mini.Visible = false, true end)
-
-    -- Панели
-    local left = new("Frame", {Size = UDim2.new(0, 300, 1, -52.5), Position = UDim2.new(0, 0, 0, 52.5), BackgroundColor3 = Color3.fromRGB(25, 25, 30), BorderSizePixel = 0}, main)
-    round(left, 12)
-    new("UIListLayout", {Padding = UDim.new(0, 4.5), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder}, left)
-    new("UIPadding", {PaddingTop = UDim.new(0, 7.5)}, left)
-
-    local right = new("Frame", {Size = UDim2.new(1, -315, 1, -52.5), Position = UDim2.new(0, 315, 0, 52.5), BackgroundColor3 = Color3.fromRGB(30, 30, 35), BorderSizePixel = 0}, main)
-    round(right, 12)
-    UI.content = new("ScrollingFrame", {Size = UDim2.new(1, -15, 1, -15), Position = UDim2.new(0, 7.5, 0, 7.5), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 6, BackgroundTransparency = 1}, right)
-    round(UI.content, 9)
-    new("UIListLayout", {Padding = UDim.new(0, 7.5), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder}, UI.content)
-
-    -- Меню
-    local menu = {}
-    local function addMenu(text, icon, pageFn)
-        local btn = new("TextButton", {Text = "  " .. icon .. "  " .. text, Size = UDim2.new(1, -15, 0, 52.5), LayoutOrder = #menu + 1, BackgroundColor3 = Color3.fromRGB(50, 50, 60), TextColor3 = Color3.fromRGB(220, 220, 255), Font = Enum.Font.GothamSemibold, TextSize = 21, AutoButtonColor = true}, left)
-        round(btn, 9)
-        btn.MouseButton1Click:Connect(function()
-            for _, b in ipairs(menu) do b.BackgroundColor3 = Color3.fromRGB(50, 50, 60) end
-            btn.BackgroundColor3 = Color3.fromRGB(70, 70, 90)
-            pageFn()
-        end)
-        menu[#menu + 1] = btn
-        return btn
+        contentContainer.CanvasSize = UDim2.new(0, 0, 0, y)
     end
-    local first = addMenu(T("teleports"), "🌐", showTeleports)
-    addMenu(T("utilities"), "🛠️", showUtilities)
-    addMenu(T("saveFriend"), "💾", showSaveFriend)
-    addMenu(T("settings"), "⚙️", showSettings)
 
-    first.BackgroundColor3 = Color3.fromRGB(70, 70, 90)
+    local function showUtilities()
+        clearContent()
+        local lbl = Instance.new("TextLabel") 
+        lbl.Text = T("utilities") 
+        lbl.Size = UDim2.new(1, 0, 0, 25*1.5) 
+        lbl.BackgroundTransparency = 1 
+        lbl.TextColor3 = Color3.fromRGB(200, 200, 255) 
+        lbl.Font = Enum.Font.GothamBold 
+        lbl.TextSize = 14*1.5
+        lbl.Parent = contentContainer
+        
+        local y = 30*1.5
+
+        local cloneBtn = Instance.new("TextButton") 
+        cloneBtn.Text = "🎭 " .. T("cloneBridgeLabel") 
+        cloneBtn.Size = UDim2.new(1, -10, 0, 35*1.5) 
+        cloneBtn.Position = UDim2.new(0, 5, 0, y) 
+        cloneBtn.BackgroundColor3 = Color3.fromRGB(80, 50, 100) 
+        cloneBtn.TextColor3 = Color3.fromRGB(255, 220, 255) 
+        cloneBtn.Font = Enum.Font.GothamBold 
+        cloneBtn.TextSize = 14*1.5 
+        cloneBtn.Parent = contentContainer
+        
+        local cbCorner = Instance.new("UICorner")
+        cbCorner.CornerRadius = UDim.new(0, 6)
+        cbCorner.Parent = cloneBtn
+        
+        cloneBtn.MouseButton1Click:Connect(function() spawnAllBridgeClones() end) 
+        y = y + 40*1.5
+
+        local hcBtn = Instance.new("TextButton") 
+        hcBtn.Text = "🍪 " .. T("deleteHoneycombLabel") 
+        hcBtn.Size = UDim2.new(1, -10, 0, 35*1.5) 
+        hcBtn.Position = UDim2.new(0, 5, 0, y) 
+        hcBtn.BackgroundColor3 = Color3.fromRGB(150, 100, 50) 
+        hcBtn.TextColor3 = Color3.fromRGB(255, 230, 200) 
+        hcBtn.Font = Enum.Font.GothamBold 
+        hcBtn.TextSize = 14*1.5 
+        hcBtn.Parent = contentContainer
+        
+        local hbCorner = Instance.new("UICorner")
+        hbCorner.CornerRadius = UDim.new(0, 6)
+        hbCorner.Parent = hcBtn
+        
+        hcBtn.MouseButton1Click:Connect(function() deleteHoneycombMain() end) 
+        y = y + 40*1.5
+
+        -- Переключатели загружают реальные сохраненные статусы
+        local exitSw = createToggleSwitch(contentContainer, T("exitDoorLabel"), exitDoorESPEnabled, function(s) toggleExitDoorESP(s) end) 
+        exitSw.Position = UDim2.new(0, 5*1.5, 0, y) 
+        y = y + 35*1.5
+        
+        local frzSw = createToggleSwitch(contentContainer, T("teleportPlayersLabel"), freezePlayersEnabled, function(s) toggleFreezePlayers(s) end) 
+        frzSw.Position = UDim2.new(0, 5*1.5, 0, y) 
+        y = y + 35*1.5
+        
+        local bbSw = createToggleSwitch(contentContainer, T("takeBabyLabel"), takeBabyEnabled, function(s) toggleTakeBaby(s) end) 
+        bbSw.Position = UDim2.new(0, 5*1.5, 0, y) 
+        y = y + 35*1.5
+        
+        local towSw = createToggleSwitch(contentContainer, T("tugOfWarLabel"), tugOfWarEnabled, function(s) toggleTugOfWar(s) end) 
+        towSw.Position = UDim2.new(0, 5*1.5, 0, y) 
+        y = y + 35*1.5
+        
+        local afkSw = createToggleSwitch(contentContainer, T("afkLabel"), false, function(s) toggleAfkMode(s) end) 
+        afkSw.Position = UDim2.new(0, 5*1.5, 0, y) 
+        y = y + 35*1.5
+
+        contentContainer.CanvasSize = UDim2.new(0, 0, 0, y)
+    end
+
+    local function showSaveFriend()
+        clearContent()
+        local y = 5
+        local instrLbl = Instance.new("TextLabel") 
+        instrLbl.Text = "Инструкция" 
+        instrLbl.Size = UDim2.new(1, 0, 0, 25*1.5) 
+        instrLbl.BackgroundTransparency = 1 
+        instrLbl.TextColor3 = Color3.fromRGB(200, 200, 255) 
+        instrLbl.Font = Enum.Font.GothamBold 
+        instrLbl.TextSize = 14*1.5 
+        instrLbl.Parent = contentContainer
+        y = y + 30*1.5
+        
+        local drop, refDrop = createFriendDropdown(contentContainer, T("selectFriendLabel"), y, function(name) selectedFriendName = name end) 
+        y = y + 183
+        
+        local t1 = createToggleSwitch(contentContainer, T("freezeSelfLabel"), selfFreezeEnabled, function(s) toggleSelfFreeze(s) end) 
+        t1.Position = UDim2.new(0, 5, 0, y) 
+        y = y + 48
+        
+        local dLbl = Instance.new("TextLabel") 
+        dLbl.Text = "  " .. T("danceHint") 
+        dLbl.Size = UDim2.new(1, -10, 0, 45) 
+        dLbl.Position = UDim2.new(0, 5, 0, y) 
+        dLbl.BackgroundColor3 = Color3.fromRGB(40, 40, 50) 
+        dLbl.TextColor3 = Color3.fromRGB(255, 200, 100) 
+        dLbl.Font = Enum.Font.GothamSemibold 
+        dLbl.TextSize = 13*1.5 
+        dLbl.TextXAlignment = Enum.TextXAlignment.Left 
+        dLbl.Parent = contentContainer
+        
+        local dCorner = Instance.new("UICorner")
+        dCorner.CornerRadius = UDim.new(0, 6)
+        dCorner.Parent = dLbl
+        y = y + 48
+        
+        local t2 = createToggleSwitch(contentContainer, T("tpFriendLabel"), friendMagnetEnabled, function(s) toggleFriendMagnet(s) end) 
+        t2.Position = UDim2.new(0, 5, 0, y) 
+        y = y + 48
+        
+        contentContainer.CanvasSize = UDim2.new(0, 0, 0, y) 
+        if refDrop then refDrop() end
+    end
+
+    local menuY = 5
+    local function makeBtn(text, icon, cb)
+        local btn = Instance.new("TextButton") 
+        btn.Text = "  "..icon.."  "..text 
+        btn.Size = UDim2.new(1, -10, 0, 35*1.5) 
+        btn.Position = UDim2.new(0, 5, 0, menuY) 
+        menuY = menuY + (38*1.5) 
+        btn.BackgroundColor3 = Color3.fromRGB(50, 50, 60) 
+        btn.TextColor3 = Color3.fromRGB(220, 220, 255) 
+        btn.Font = Enum.Font.GothamSemibold 
+        btn.TextSize = 14*1.5 
+        btn.Parent = leftPanel
+        
+        local bCorner = Instance.new("UICorner")
+        bCorner.CornerRadius = UDim.new(0, 6)
+        bCorner.Parent = btn
+        
+        btn.MouseButton1Click:Connect(cb)
+    end
+
+    makeBtn(T("teleports"), "🌐", showTeleports)
+    makeBtn(T("utilities"), "🛠️", showUtilities)
+    makeBtn(T("saveFriend"), "💾", showSaveFriend)
+    makeBtn(T("settings"), "⚙️", showSettings)
+
     showTeleports()
 end
 
--- Горячая клавиша G: показать/скрыть хаб
-track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed or input.KeyCode ~= Enum.KeyCode.G then return end
-    if UI.main and UI.mini then
-        local show = not UI.main.Visible
-        UI.main.Visible, UI.mini.Visible = show, not show
+rebuildGUI()
+
+UserInputService.InputBegan:Connect(function(inp, gp)
+    if gp then return end
+    if inp.KeyCode == Enum.KeyCode.G and mainFrame then
+        mainFrame.Visible = not mainFrame.Visible
+        if minimizedFrame then minimizedFrame.Visible = not mainFrame.Visible end
     end
-end))
-
-------------------------------------------------------------------
--- Остановка этого экземпляра при повторном запуске
-------------------------------------------------------------------
-getgenv().SquidHubStop = function()
-    for name in pairs(hooks) do setHook(name, false) end
-    setBabySpam(false) setTugSpam(false)
-    clearExitEsp()
-    cleanupClones()
-    for _, c in ipairs(connections) do c:Disconnect() end
-    for plr in pairs(espObjects) do removeEsp(plr) end
-    for plr in pairs(highlights) do removeEsp(plr) end
-    if screenGuiMain then screenGuiMain:Destroy() end
-end
-
-UI.rebuild()
+end)
