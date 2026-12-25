@@ -1,5 +1,5 @@
 -- Pidromania Hub: Sword Blox Online (оптимизированная версия, официальные названия + полный перевод)
-task.wait(5)
+task.wait(2)
 
 -- Если хаб уже запущен в этой сессии - гасим старый экземпляр
 if getgenv().PidromaniaHubStop then pcall(getgenv().PidromaniaHubStop) end
@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local StarterGui = game:GetService("StarterGui")
 local RepStor = game:GetService("ReplicatedStorage")
+local PathfindingService = game:GetService("PathfindingService")
 local VIM = game:GetService("VirtualInputManager")
 local VirtualUser = game:GetService("VirtualUser")
 local player = Players.LocalPlayer
@@ -114,7 +115,7 @@ local CONFIG_TYPES = {
 local isEvading, isFrozen = false, false
 local screenGuiMain, playerListGui, screenGui, indicator
 
-local FOLDER_NAME = "PidromaniaHub"
+local FOLDER_NAME = "@Pidromania"
 local FILE_NAME = FOLDER_NAME .. "/SBOR_Config.json"
 
 ------------------------------------------------------------------
@@ -152,6 +153,24 @@ local translations = {
         noPathsForFloor = "Для этого этажа нет путей.", roomsAndLocs = "Локации этажа %d (%s):",
         noExtraLocs = "⚠️ Для этого этажа нет дополнительных локаций.",
         youAreOnFloor = "Вы здесь: %s (этаж %d)", pathsTitle = "Пути",
+        customPointBtn = "Своя точка", customPointHint = "X, Y, Z или имя объекта",
+        customPointBuild = "🧭 Построить маршрут", customPointMyPos = "📌 Мои",
+        customPointClear = "🗑️ Очистить путь", customPointQuest = "📜 Цель текущего квеста",
+        customPointBadCoords = "❌ Введите координаты или название объекта",
+        customPointNotFound = "❌ Объект «%s» не найден",
+        customPointSearching = "🔍 Ищу «%s»...",
+        customPointQuestSearching = "🔍 Определяю цель активного квеста...",
+        customPointQuestNone = "❌ Активный квест не найден",
+        customPointQuestOther = "ℹ️ [%s] %s (без точки на карте)",
+        customPointKillEspOnly = "⚔️ %s — спавн не найден, включён ESP",
+        customPointKillInfo = "⚔️ %s (~%d stud) + ESP\n📍 Спавн: %s (%d, %d, %d)",
+        spawnNear = "рядом с «%s»",
+        spawnFrom = "в ~%d stud от «%s»",
+        spawnCoordsOnly = "точка на карте",
+        customPointFoundObj = "✅ Найдено: %s (~%d stud)",
+        customPointNoChar = "❌ Персонаж не найден", customPointBuilding = "⏳ Строю маршрут...",
+        customPointBuilt = "✅ Динамический маршрут запущен (по 50 точек)", customPointCleared = "🗑️ Путь очищен",
+        customPointDone = "🎉 Финиш достигнут!",
         forgeTitle = "🛠️ Кузня (авто-крафт)", forgeSelect = "Выбрать предмет", forgeFarmItem = "▶ ФАРМ ПРЕДМЕТА",
         forgeFarmIngots = "💎 ФАРМ SK", forgeStop = "⏹ ОСТАНОВИТЬ", forgeStopSC = "⏹ ОСТАНОВИТЬ SK",
         forgeMiniTitle = "🛠️ Управление кузней", forgeWaiting = "Ожидание...", forgeFinishing = "⏳ ЗАВЕРШАЮ...",
@@ -165,7 +184,7 @@ local translations = {
         forgeItem = "Предмет: ", forgeNotSelected = "Не выбран", forgeStatusLbl = "Статус: ",
         forgeCycles = "Циклы: ", forgeErrors = "Ошибки: ",
         lockDefault = "ВЫПОЛНЯЕТСЯ ОПЕРАЦИЯ...", lockBlock = "МАССОВАЯ БЛОКИРОВКА... ПОДОЖДИТЕ",
-        lockEvade = "ЭКСТРЕННАЯ ЭВАКУАЦИЯ: БЛОКИРОВКА И СМЕНА СЕРВЕРА...", lockBtn = "ЭКСТРЕННО ОТКЛЮЧИТЬ ЗАЩИТУ",
+        lockEvade = "ЭКСТРЕННАЯ ЭВАКУАЦИЯ: БЛОКИРОВКА И СМЕНА СЕРВЕРА...", lockBtn = "ЭКСТРЕНО ОТКЛЮЧИТЬ ЗАЩИТУ",
     },
     uk = {
         floorBtn = "Поверх %d — %s",
@@ -187,6 +206,24 @@ local translations = {
         noPathsForFloor = "Для цього поверху немає шляхів.", roomsAndLocs = "Локації поверху %d (%s):",
         noExtraLocs = "⚠️ Для цього поверху немає додаткових локацій.",
         youAreOnFloor = "Ви тут: %s (поверх %d)", pathsTitle = "Шляхи",
+        customPointBtn = "Своя точка", customPointHint = "X, Y, Z або назва об'єкта",
+        customPointBuild = "🧭 Побудувати маршрут", customPointMyPos = "📌 Мої",
+        customPointClear = "🗑️ Очистити шлях", customPointQuest = "📜 Ціль поточного квесту",
+        customPointBadCoords = "❌ Введіть координати або назву об'єкта",
+        customPointNotFound = "❌ Об'єкт «%s» не знайдено",
+        customPointSearching = "🔍 Шукаю «%s»...",
+        customPointQuestSearching = "🔍 Визначаю ціль активного квесту...",
+        customPointQuestNone = "❌ Активний квест не знайдено",
+        customPointQuestOther = "ℹ️ [%s] %s (без точки на карті)",
+        customPointKillEspOnly = "⚔️ %s — спавн не знайдено, увімкнено ESP",
+        customPointKillInfo = "⚔️ %s (~%d stud) + ESP\n📍 Спавн: %s (%d, %d, %d)",
+        spawnNear = "поруч із «%s»",
+        spawnFrom = "у ~%d stud від «%s»",
+        spawnCoordsOnly = "точка на карті",
+        customPointFoundObj = "✅ Знайдено: %s (~%d stud)",
+        customPointNoChar = "❌ Персонажа не знайдено", customPointBuilding = "⏳ Будую маршрут...",
+        customPointBuilt = "✅ Динамічний маршрут запущено (по 50 точок)", customPointCleared = "🗑️ Шлях очищено",
+        customPointDone = "🎉 Фініш досягнуто!",
         forgeTitle = "🛠️ Кузня (авто-крафт)", forgeSelect = "Обрати предмет", forgeFarmItem = "▶ ФАРМ ПРЕДМЕТА",
         forgeFarmIngots = "💎 ФАРМ SK", forgeStop = "⏹ ЗУПИНИТИ", forgeStopSC = "⏹ ЗУПИНИТИ SK",
         forgeMiniTitle = "🛠️ Керування кузнею", forgeWaiting = "Очікування...", forgeFinishing = "⏳ ЗАВЕРШУЮ...",
@@ -222,6 +259,24 @@ local translations = {
         noPathsForFloor = "No paths for this floor.", roomsAndLocs = "Locations of floor %d (%s):",
         noExtraLocs = "⚠️ No extra locations for this floor.",
         youAreOnFloor = "You are here: %s (floor %d)", pathsTitle = "Paths",
+        customPointBtn = "Custom point", customPointHint = "X, Y, Z or object name",
+        customPointBuild = "🧭 Build route", customPointMyPos = "📌 Mine",
+        customPointClear = "🗑️ Clear path", customPointQuest = "📜 Current quest target",
+        customPointBadCoords = "❌ Enter coordinates or an object name",
+        customPointNotFound = "❌ Object '%s' not found",
+        customPointSearching = "🔍 Searching for '%s'...",
+        customPointQuestSearching = "🔍 Detecting active quest target...",
+        customPointQuestNone = "❌ No active quest found",
+        customPointQuestOther = "ℹ️ [%s] %s (no map position)",
+        customPointKillEspOnly = "⚔️ %s — spawn unknown, ESP enabled",
+        customPointKillInfo = "⚔️ %s (~%d studs) + ESP\n📍 Spawn: %s (%d, %d, %d)",
+        spawnNear = "near '%s'",
+        spawnFrom = "~%d studs from '%s'",
+        spawnCoordsOnly = "map point",
+        customPointFoundObj = "✅ Found: %s (~%d studs)",
+        customPointNoChar = "❌ Character not found", customPointBuilding = "⏳ Building route...",
+        customPointBuilt = "✅ Dynamic route started (50 points/batch)", customPointCleared = "🗑️ Path cleared",
+        customPointDone = "🎉 Finish reached!",
         forgeTitle = "🛠️ Forge (auto-craft)", forgeSelect = "Select item", forgeFarmItem = "▶ FARM ITEM",
         forgeFarmIngots = "💎 SK FARM", forgeStop = "⏹ STOP", forgeStopSC = "⏹ STOP SK",
         forgeMiniTitle = "🛠️ Forge control", forgeWaiting = "Waiting...", forgeFinishing = "⏳ FINISHING...",
@@ -245,11 +300,15 @@ local function T(key)
 end
 
 local function SaveConfig()
-    if not (writefile and isfolder) then return end
-    if not isfolder(FOLDER_NAME) then makefolder(FOLDER_NAME) end
-    local data = {}
-    for k in pairs(CONFIG_TYPES) do data[k] = S[k] end
-    pcall(function() writefile(FILE_NAME, HttpService:JSONEncode(data)) end)
+    if not writefile then return end
+    pcall(function()
+        if isfolder and makefolder and not isfolder(FOLDER_NAME) then
+            makefolder(FOLDER_NAME)
+        end
+        local data = {}
+        for k in pairs(CONFIG_TYPES) do data[k] = S[k] end
+        writefile(FILE_NAME, HttpService:JSONEncode(data))
+    end)
 end
 
 local function LoadConfig()
@@ -659,6 +718,1021 @@ local function getPlayerLevel(plr)
         if n then return n end
     end
     return tonumber(plr:GetAttribute("Level")) or "?"
+end
+
+------------------------------------------------------------------
+-- Динамический построитель маршрута (по 50 точек, строго по поверхности) + квесты + Mob ESP
+------------------------------------------------------------------
+local CustomPath = {}
+do
+    local CFG = {
+        folderName = "Пути_Ultimate",
+        lineColor = Color3.new(1, 0, 0),
+        pointColor = Color3.new(0, 1, 0),
+        dynamicLineColor = Color3.new(0, 0.5, 1),
+        lineWidth = 0.2,
+        pointSize = 0.8,
+        activationRadius = 10,
+        stepSize = 10,
+        batchPoints = 50,
+        extendTriggerPoints = 20,
+        reanchorDist = 45,
+        pointHeight = 2.5,
+    }
+    local hbConn = nil
+    local routeGen = 0
+    local activeTarget = nil
+    local statusCb = nil
+    local extending = false
+    local lastExtendAt = 0
+    local lastExtendPlayerPos = nil
+    local pathFolder, dynamicLinePart = nil, nil
+    local cleanupTable, activePoints = {}, {}
+    local nextPointIdx, minCleanIdx, activeCount = 0, 0, 0
+    local lastRenderedPos, lastRenderedIdx = nil, nil
+    local finishSpawned = false
+    local cachedQuestKey = ""
+
+    -- ESP для квестовых мобов (как ESP квестодателей)
+    local mobEspTarget = nil
+    local mobEspExact = true
+    local mobEspGen = 0
+    local mobEspObjs = {}
+
+    CustomPath.lastInput = ""
+    CustomPath.building = false
+
+    local function normText(s)
+        return string.lower((tostring(s or ""):gsub("[%s_%-%p]+", "")))
+    end
+
+    local function clearMobEsp()
+        mobEspTarget = nil
+        mobEspGen += 1
+        for _, e in pairs(mobEspObjs) do
+            if e.gui then e.gui:Destroy() end
+        end
+        mobEspObjs = {}
+    end
+
+    local function getMobEntityName(mob)
+        local cfg = mob:FindFirstChild("Config")
+        local ent = cfg and cfg:FindFirstChild("Entity")
+        if ent and ent:IsA("StringValue") and ent.Value ~= "" then
+            return ent.Value
+        end
+        return mob.Name
+    end
+
+    local function isMobNameMatch(mob, targetName, exactOnly)
+        local entVal = getMobEntityName(mob)
+        local qNorm = normText(targetName)
+        local eNorm = normText(entVal)
+        local nNorm = normText(mob.Name)
+        if entVal == targetName or eNorm == qNorm or nNorm == qNorm then
+            return true, entVal
+        end
+        if not exactOnly and string.find(eNorm, qNorm, 1, true) then
+            return true, entVal
+        end
+        return false, entVal
+    end
+
+    local function startMobEsp(targetName, exactOnly)
+        clearMobEsp()
+        if not targetName or targetName == "" then return end
+        mobEspTarget = targetName
+        mobEspExact = (exactOnly ~= false)
+        local myGen = mobEspGen
+
+        task.spawn(function()
+            while myGen == mobEspGen and mobEspTarget do
+                local folder = findMobsFolder()
+                for m, e in pairs(mobEspObjs) do
+                    local hum = m.Parent and m:FindFirstChildOfClass("Humanoid")
+                    if not m.Parent or not e.part.Parent or (hum and hum.Health <= 0) then
+                        e.gui:Destroy()
+                        mobEspObjs[m] = nil
+                    end
+                end
+                if folder then
+                    for _, m in ipairs(folder:GetChildren()) do
+                        if m:IsA("Model") and not mobEspObjs[m] then
+                            local hum = m:FindFirstChildOfClass("Humanoid")
+                            local part = m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("Head") or m.PrimaryPart
+                            if part and (not hum or hum.Health > 0) then
+                                local ok, entVal = isMobNameMatch(m, mobEspTarget, mobEspExact)
+                                if ok then
+                                    local gui = new("BillboardGui", {
+                                        Size = UDim2.new(0, 200, 0, 44),
+                                        StudsOffset = Vector3.new(0, 4, 0),
+                                        AlwaysOnTop = true,
+                                        ResetOnSpawn = false,
+                                        Adornee = part,
+                                    }, playerGui)
+                                    local label = new("TextLabel", {
+                                        Size = UDim2.new(1, 0, 1, 0),
+                                        BackgroundTransparency = 1,
+                                        TextColor3 = Color3.fromRGB(255, 85, 85),
+                                        TextStrokeTransparency = 0,
+                                        Font = Enum.Font.GothamBold,
+                                        TextSize = 16,
+                                    }, gui)
+                                    mobEspObjs[m] = {gui = gui, label = label, part = part, name = entVal}
+                                end
+                            end
+                        end
+                    end
+                end
+                local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                for _, e in pairs(mobEspObjs) do
+                    local dist = hrp and math.floor((e.part.Position - hrp.Position).Magnitude) or 0
+                    e.label.Text = string.format("⚔️ %s\n[%d]", e.name, dist)
+                end
+                task.wait(0.4)
+            end
+        end)
+    end
+
+    -- Отслеживаем текущий questKey через QuestEvent (как QuestGuideClient)
+    local qe = RepStor:FindFirstChild("QuestEvent")
+    if qe and qe:IsA("RemoteEvent") then
+        track(qe.OnClientEvent:Connect(function(ev, _, arg2)
+            if ev == "ListRewards" and arg2 then
+                cachedQuestKey = tostring(arg2)
+            elseif ev == "Done" then
+                cachedQuestKey = ""
+                clearMobEsp()
+            end
+        end))
+    end
+
+    local function clearRouteVisualsOnly()
+        routeGen += 1
+        activeTarget = nil
+        extending = false
+        finishSpawned = false
+        lastRenderedPos = nil
+        lastRenderedIdx = nil
+        lastExtendPlayerPos = nil
+        cleanupTable = {}
+        activePoints = {}
+        nextPointIdx = 0
+        minCleanIdx = 0
+        activeCount = 0
+        if hbConn then hbConn:Disconnect() hbConn = nil end
+        if pathFolder and pathFolder.Parent then pathFolder:Destroy() end
+        pathFolder = nil
+        dynamicLinePart = nil
+        local old = Workspace:FindFirstChild(CFG.folderName)
+        if old then old:Destroy() end
+    end
+
+    function CustomPath.clear()
+        clearRouteVisualsOnly()
+        clearMobEsp()
+    end
+
+    function CustomPath.parseCoords(str)
+        if type(str) ~= "string" then return nil end
+        local cleaned = str:gsub("[Vv]ector3%s*%.?%s*new", "")
+        local nums = {}
+        for n in string.gmatch(cleaned, "%-?%d+%.?%d*") do
+            local v = tonumber(n)
+            if v then nums[#nums + 1] = v end
+        end
+        if #nums >= 3 then
+            return Vector3.new(nums[1], nums[2], nums[3])
+        end
+        return nil
+    end
+
+    local function getGuideRemote()
+        local r = RepStor:FindFirstChild("QuestGuideRemote")
+        return (r and r:IsA("RemoteFunction")) and r or nil
+    end
+
+    local function askGuide(action, arg)
+        local r = getGuideRemote()
+        if not r then return nil end
+        local ok, res = pcall(function() return r:InvokeServer(action, arg) end)
+        return ok and res or nil
+    end
+
+    local function getObjPos(obj)
+        if obj:IsA("BasePart") then return obj.Position end
+        if obj:IsA("Model") then
+            local p = obj:FindFirstChild("HumanoidRootPart") or obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+            return p and p.Position or obj:GetPivot().Position
+        end
+        if obj:IsA("Attachment") then return obj.WorldPosition end
+        local anc = obj:FindFirstAncestorWhichIsA("BasePart") or obj:FindFirstAncestorWhichIsA("Model")
+        return anc and getObjPos(anc) or nil
+    end
+
+    -- Приоритет: точное совпадение (100) всегда важнее частичного (50)
+    local function findMobByName(mobName, exactOnly)
+        local folder = findMobsFolder()
+        if not folder or not mobName or mobName == "" then return nil end
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        local qNorm = normText(mobName)
+        local bestPos, bestScore, bestDist, bestName, bestExact = nil, -1, math.huge, nil, false
+
+        for _, m in ipairs(folder:GetChildren()) do
+            if m:IsA("Model") then
+                local hum = m:FindFirstChildOfClass("Humanoid")
+                local hrp = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+                if hrp and hrp:IsA("BasePart") and (not hum or hum.Health > 0) then
+                    local entVal = getMobEntityName(m)
+                    local eNorm = normText(entVal)
+                    local nNorm = normText(m.Name)
+                    local isExact = (entVal == mobName) or (eNorm == qNorm) or (nNorm == qNorm)
+                    local score = 0
+                    if isExact then
+                        score = 100
+                    elseif not exactOnly and (string.find(eNorm, qNorm, 1, true) or string.find(nNorm, qNorm, 1, true)) then
+                        score = 50
+                    end
+                    if score > 0 then
+                        local d = root and (hrp.Position - root.Position).Magnitude or 0
+                        if score > bestScore or (score == bestScore and d < bestDist) then
+                            bestScore, bestDist, bestPos, bestName, bestExact = score, d, hrp.Position, entVal, isExact
+                        end
+                    end
+                end
+            end
+        end
+        return bestPos, bestName, bestExact
+    end
+
+    -- Подбирает примерное описание места спавна по зонам/ориентирам карты
+    local function describeSpawnArea(targetPos)
+        local bestName, bestDist = nil, math.huge
+        local function consider(name, pos)
+            if not name or name == "" or not pos then return end
+            local d = (pos - targetPos).Magnitude
+            if d < bestDist then
+                bestDist, bestName = d, tostring(name)
+            end
+        end
+
+        for _, b in ipairs(BOSSES[game.PlaceId] or {}) do
+            consider(N(b[1]), Vector3.new(b[2], b[3], b[4]))
+        end
+        for _, loc in ipairs(EXTRA_LOCATIONS[game.PlaceId] or {}) do
+            consider(N(loc[1]), Vector3.new(loc[2], loc[3], loc[4]))
+        end
+
+        local zones = Workspace:FindFirstChild("Zones")
+        if zones then
+            local town = zones:FindFirstChild("TownZones")
+            if town then
+                for _, z in ipairs(town:GetChildren()) do
+                    if z:IsA("BasePart") then
+                        consider(z.Name, z.Position)
+                    end
+                end
+            end
+            for _, z in ipairs(zones:GetChildren()) do
+                local wp = z:FindFirstChild("WaypointPart")
+                if wp and wp:IsA("BasePart") then
+                    local num = z:FindFirstChild("Number")
+                    local lbl = num and ("Waypoint " .. tostring(num.Value)) or z.Name
+                    consider(lbl, wp.Position)
+                end
+            end
+        end
+
+        if not bestName then
+            return T("spawnCoordsOnly")
+        elseif bestDist <= 140 then
+            return string.format(T("spawnNear"), bestName)
+        else
+            return string.format(T("spawnFrom"), math.floor(bestDist), bestName)
+        end
+    end
+
+    local function findKnownFloorMobPos(mobName, exactOnly)
+        local qNorm = normText(mobName)
+        if qNorm == "" then return nil end
+
+        -- 1. Строгое совпадение
+        for _, b in ipairs(BOSSES[game.PlaceId] or {}) do
+            if normText(N(b[1])) == qNorm then
+                return Vector3.new(b[2], b[3], b[4]), true
+            end
+        end
+        for _, f in ipairs(BOSS_FARMS[game.PlaceId] or {}) do
+            local label = N(FARM_NAMES[f[1]] or f[1])
+            if normText(f[1]) == qNorm or normText(label) == qNorm then
+                return f[2], true
+            end
+        end
+        if exactOnly then return nil end
+
+        -- 2. Частичное совпадение (только если exactOnly == false)
+        for _, b in ipairs(BOSSES[game.PlaceId] or {}) do
+            if string.find(normText(N(b[1])), qNorm, 1, true) then
+                return Vector3.new(b[2], b[3], b[4]), false
+            end
+        end
+        for _, f in ipairs(BOSS_FARMS[game.PlaceId] or {}) do
+            local label = N(FARM_NAMES[f[1]] or f[1])
+            if string.find(normText(f[1]), qNorm, 1, true) or string.find(normText(label), qNorm, 1, true) then
+                return f[2], false
+            end
+        end
+        return nil
+    end
+
+    local function findObjectByName(query)
+        local trimmed = (query or ""):match("^%s*(.-)%s*$")
+        if trimmed == "" then return nil end
+        local qNorm = normText(trimmed)
+        if qNorm == "" then return nil end
+
+        local noSpaces = trimmed:gsub("%s+", "")
+        for _, cand in ipairs({trimmed, noSpaces}) do
+            local res = askGuide("ItemPosition", cand)
+            if type(res) == "table" and typeof(res.position) == "Vector3" then
+                return res.position, trimmed, false, true
+            end
+        end
+
+        local mobPos, mobLabel, mobExact = findMobByName(trimmed, false)
+        if mobPos then return mobPos, mobLabel, true, mobExact end
+
+        for _, cand in ipairs({trimmed, noSpaces}) do
+            local res = askGuide("NearestMob", cand)
+            if type(res) == "table" and typeof(res.position) == "Vector3" then
+                return res.position, trimmed, true, true
+            end
+        end
+
+        local knownMobPos, knownExact = findKnownFloorMobPos(trimmed, false)
+        if knownMobPos then return knownMobPos, trimmed, true, knownExact end
+
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        local bestPos, bestScore, bestDist, bestLabel = nil, -1, math.huge, nil
+        local ignored = {}
+        if pathFolder then ignored[pathFolder] = true end
+
+        local function evalCandidate(obj, text, bonusScore)
+            if not text or text == "" then return end
+            local tNorm = normText(text)
+            if tNorm == "" then return end
+            local score = 0
+            if tNorm == qNorm then
+                score = 100 + bonusScore
+            elseif string.find(tNorm, qNorm, 1, true) then
+                score = 50 + bonusScore
+            else
+                return
+            end
+            local pos = getObjPos(obj)
+            if not pos then return end
+            local dist = root and (pos - root.Position).Magnitude or 0
+            if score > bestScore or (score == bestScore and dist < bestDist) then
+                bestScore, bestDist, bestPos, bestLabel = score, dist, pos, tostring(text)
+            end
+        end
+
+        local function scanTree(container, bonus)
+            if not container then return end
+            for _, d in ipairs(container:GetDescendants()) do
+                if d:IsDescendantOf(Players) then continue end
+                evalCandidate(d, d.Name, bonus)
+                if d:IsA("ProximityPrompt") then
+                    evalCandidate(d, d.ObjectText, bonus + 10)
+                    evalCandidate(d, d.ActionText, bonus)
+                elseif d:IsA("StringValue") and (d.Name == "Entity" or d.Name == "Zone" or d.Name == "ID" or d.Name == "DisplayName") then
+                    evalCandidate(d.Parent, d.Value, bonus + 5)
+                elseif (d:IsA("TextLabel") or d:IsA("TextButton")) and (d:FindFirstAncestorOfClass("BillboardGui") or d:FindFirstAncestorOfClass("SurfaceGui")) then
+                    evalCandidate(d, d.Text, bonus + 5)
+                end
+            end
+        end
+
+        scanTree(Workspace:FindFirstChild("Zones"), 20)
+        scanTree(Workspace:FindFirstChild("Interactions"), 15)
+        scanTree(Workspace:FindFirstChild("QuestItems"), 15)
+        scanTree(Workspace:FindFirstChild("QuestGivers"), 10)
+        if not bestPos then
+            for _, top in ipairs(Workspace:GetChildren()) do
+                if not ignored[top] and top.Name ~= "Terrain" and top.Name ~= "Camera" and top.Name ~= "Mobs" and not Players:GetPlayerFromCharacter(top) then
+                    evalCandidate(top, top.Name, 0)
+                    scanTree(top, 0)
+                end
+            end
+        end
+        return bestPos, bestLabel, false, false
+    end
+
+    local function readActiveQuestUI()
+        local root = playerGui:FindFirstChild("QuestUI_Root")
+        local tracker = root and root:FindFirstChild("Tracker")
+        local content = tracker and tracker:FindFirstChild("Content")
+        if not content then return "", {} end
+        local qt = content:FindFirstChild("QuestTitle")
+        local title = (qt and qt:IsA("TextLabel")) and qt.Text or ""
+        local objs = content:FindFirstChild("Objectives")
+        local tasks = {}
+        if objs then
+            for _, row in ipairs(objs:GetChildren()) do
+                local tLbl = row:FindFirstChild("Task")
+                local cLbl = row:FindFirstChild("Count")
+                if tLbl and tLbl:IsA("TextLabel") and tLbl.Text ~= "" then
+                    local cur, max = string.match(cLbl and cLbl.Text or "", "(%d+)%s*/%s*(%d+)")
+                    local cN, mN = tonumber(cur), tonumber(max)
+                    local done = (cN and mN and mN > 0 and cN >= mN) or false
+                    tasks[#tasks + 1] = {task = tLbl.Text, done = done}
+                end
+            end
+        end
+        return title, tasks
+    end
+
+    local function resolveActiveQuestKey(questTitle)
+        if cachedQuestKey ~= "" then
+            local check = askGuide("Describe", cachedQuestKey)
+            if type(check) == "table" and (questTitle == "" or check.title == questTitle) then
+                return cachedQuestKey, check
+            end
+            cachedQuestKey = ""
+        end
+
+        if getgc then
+            local ok, gcList = pcall(getgc, true)
+            if ok and type(gcList) == "table" then
+                for _, v in ipairs(gcList) do
+                    if type(v) == "table" then
+                        local qk = rawget(v, "questKey")
+                        local steps = rawget(v, "steps")
+                        if type(qk) == "string" and qk ~= "" and type(steps) == "table" then
+                            local res = askGuide("Describe", qk)
+                            if type(res) == "table" then
+                                cachedQuestKey = qk
+                                return qk, res
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
+        local ids, seen = {}, {}
+        local function collectIds(folder)
+            if not folder then return end
+            for _, ch in ipairs(folder:GetChildren()) do
+                local qid = string.match(ch.Name, "^(Q%w-)_")
+                if qid and not seen[qid] then
+                    seen[qid] = true
+                    ids[#ids + 1] = qid
+                end
+            end
+        end
+        collectIds(Workspace:FindFirstChild("QuestGivers"))
+        collectIds(RepStor:FindFirstChild("QuestGivers"))
+        local qi = RepStor:FindFirstChild("QuestItems")
+        if qi then
+            for _, d in ipairs(qi:GetDescendants()) do
+                if d.Name == "Quest" and d:IsA("StringValue") and d.Value ~= "" and not seen[d.Value] then
+                    seen[d.Value] = true
+                    ids[#ids + 1] = d.Value
+                end
+            end
+        end
+
+        for _, qid in ipairs(ids) do
+            local res = askGuide("Describe", qid)
+            if type(res) == "table" then
+                if questTitle == "" or res.title == questTitle then
+                    cachedQuestKey = qid
+                    return qid, res
+                end
+            end
+        end
+        return "", nil
+    end
+
+    local function makeRayParams()
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        rp.RespectCanCollide = true
+        rp.IgnoreWater = false
+        local filter = {}
+        if pathFolder then filter[#filter + 1] = pathFolder end
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr.Character then filter[#filter + 1] = plr.Character end
+        end
+        local mobs = findMobsFolder()
+        if mobs then filter[#filter + 1] = mobs end
+        rp.FilterDescendantsInstances = filter
+        return rp
+    end
+
+    -- Ищет твёрдую поверхность под точкой, избегая крыш/пещер и не придумывая высоту в воздухе
+    local function snapToSurface(pos, refY, rp)
+        local baseY = refY or pos.Y
+        local hit = Workspace:Raycast(Vector3.new(pos.X, baseY + 12, pos.Z), Vector3.new(0, -140, 0), rp)
+        if hit and hit.Distance < 0.5 then
+            -- Луч стартовал внутри препятствия — пробуем ниже
+            hit = Workspace:Raycast(Vector3.new(pos.X, baseY + 3, pos.Z), Vector3.new(0, -90, 0), rp)
+        end
+        if not hit then
+            hit = Workspace:Raycast(Vector3.new(pos.X, baseY + 14, pos.Z), Vector3.new(0, -300, 0), rp)
+        end
+        if hit and hit.Distance >= 0.2 then
+            return Vector3.new(pos.X, hit.Position.Y + CFG.pointHeight, pos.Z), hit.Position, true
+        end
+        return nil, nil, false
+    end
+
+    -- Проверяет стену между двумя точками (на высоте ног и груди)
+    local function isBlocked(fromPos, toPos, rp)
+        local delta = toPos - fromPos
+        if delta.Magnitude < 0.5 then return false end
+        for _, yOff in ipairs({-0.8, 1.0}) do
+            local origin = fromPos + Vector3.new(0, yOff, 0)
+            local dir = (toPos + Vector3.new(0, yOff, 0)) - origin
+            if Workspace:Raycast(origin, dir, rp) ~= nil then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function tooCloseToRecent(candPos, pts)
+        local n = #pts
+        local startI = math.max(1, n - 8)
+        for i = startI, n do
+            local d = Vector2.new(candPos.X - pts[i].X, candPos.Z - pts[i].Z).Magnitude
+            if d < CFG.stepSize * 0.72 then
+                return true
+            end
+        end
+        return false
+    end
+
+    local STEER_ANGLES = {0, 25, -25, 50, -50, 75, -75, 100, -100, 130, -130, 155, -155}
+    local function buildReliefBatch(fromPos, targetPos, rp, maxPts, seedPoints)
+        local pts = seedPoints or {fromPos}
+        local curr = pts[#pts]
+        local step = CFG.stepSize
+        local reachedEnd = false
+
+        while #pts < maxPts do
+            local flatVec = Vector3.new(targetPos.X - curr.X, 0, targetPos.Z - curr.Z)
+            local flatDist = flatVec.Magnitude
+            if flatDist <= step * 1.1 then
+                local finPos, _, hitFin = snapToSurface(targetPos, curr.Y, rp)
+                if hitFin and math.abs(finPos.Y - curr.Y) <= 12 and not isBlocked(curr, finPos, rp) then
+                    if (finPos - curr).Magnitude > 2 then
+                        pts[#pts + 1] = finPos
+                    end
+                    reachedEnd = true
+                elseif (targetPos - curr).Magnitude <= step and not isBlocked(curr, targetPos, rp) then
+                    pts[#pts + 1] = targetPos
+                    reachedEnd = true
+                end
+                break
+            end
+
+            local baseDir = flatVec.Unit
+            local chosen = nil
+            for _, deg in ipairs(STEER_ANGLES) do
+                local dir = deg == 0 and baseDir or CFrame.Angles(0, math.rad(deg), 0):VectorToWorldSpace(baseDir)
+                local candXZ = curr + dir * step
+                local candPos, _, hitGround = snapToSurface(candXZ, curr.Y, rp)
+                if hitGround then
+                    local dy = candPos.Y - curr.Y
+                    if dy <= 10 and dy >= -14 and not tooCloseToRecent(candPos, pts) and not isBlocked(curr, candPos, rp) then
+                        chosen = candPos
+                        break
+                    end
+                end
+            end
+
+            -- Никогда не идём сквозь стену или по воздуху: если все углы заблокированы — останавливаемся перед препятствием
+            if not chosen then
+                break
+            end
+
+            curr = chosen
+            pts[#pts + 1] = curr
+        end
+
+        return pts, reachedEnd
+    end
+
+    local function computeBatch(fromPos, targetPos, rp, maxPts)
+        maxPts = maxPts or CFG.batchPoints
+        local startSurf, startGround, hasStart = snapToSurface(fromPos, fromPos.Y, rp)
+        local startPt = hasStart and startSurf or fromPos
+        local pts = {startPt}
+        local navCursor = startGround or (fromPos - Vector3.new(0, CFG.pointHeight, 0))
+        local reachedFinal = false
+
+        -- Запрашиваем NavMesh отрезками по ~240 студов (внутри прогрузки), пока не наберём maxPts
+        for _ = 1, 3 do
+            if #pts >= maxPts then break end
+            local toTarget = targetPos - pts[#pts]
+            local totalDist = toTarget.Magnitude
+            if totalDist <= CFG.stepSize then
+                reachedFinal = true
+                break
+            end
+
+            local chunkDist = math.min(totalDist, 240)
+            local goalIsFinal = (totalDist <= 240)
+            local localGoal
+            if goalIsFinal then
+                local _, tgGround, hitTg = snapToSurface(targetPos, targetPos.Y, rp)
+                localGoal = hitTg and tgGround or targetPos
+            else
+                local flat = Vector3.new(toTarget.X, 0, toTarget.Z)
+                local dir = flat.Magnitude > 0.1 and flat.Unit or Vector3.new(0, 0, 1)
+                local probe = pts[#pts] + dir * chunkDist
+                local _, gProbe, hitProbe = snapToSurface(probe, pts[#pts].Y, rp)
+                if not hitProbe then break end
+                localGoal = gProbe
+            end
+
+            local path = PathfindingService:CreatePath({
+                AgentRadius = 3,
+                AgentHeight = 5,
+                AgentCanJump = true,
+                AgentCanClimb = true,
+                WaypointSpacing = CFG.stepSize,
+            })
+            local ok = pcall(function() path:ComputeAsync(navCursor, localGoal) end)
+            if not ok or (path.Status ~= Enum.PathStatus.Success and path.Status ~= Enum.PathStatus.ClosestNoPath) then
+                break
+            end
+
+            local wps = path:GetWaypoints()
+            if #wps < 2 then break end
+
+            local added = 0
+            for i = 2, #wps do
+                local wp = wps[i]
+                local candPos, candGround, hitSurf = snapToSurface(wp.Position, wp.Position.Y + 2, rp)
+                if hitSurf then
+                    if wp.Action == Enum.PathWaypointAction.Jump then
+                        candPos = candPos + Vector3.new(0, 1.5, 0)
+                    end
+                    local prev = pts[#pts]
+                    if ((candPos - prev).Magnitude >= 8 or i == #wps) and not isBlocked(prev, candPos, rp) then
+                        pts[#pts + 1] = candPos
+                        navCursor = candGround
+                        added += 1
+                        if #pts >= maxPts then break end
+                    end
+                end
+            end
+
+            if added == 0 then break end
+            if path.Status == Enum.PathStatus.Success and goalIsFinal and (pts[#pts] - targetPos).Magnitude <= 16 then
+                reachedFinal = true
+                break
+            elseif path.Status == Enum.PathStatus.ClosestNoPath then
+                break
+            end
+        end
+
+        if not reachedFinal and #pts < maxPts then
+            return buildReliefBatch(startPt, targetPos, rp, maxPts, pts)
+        end
+        return pts, reachedFinal
+    end
+
+    local function appendPoints(pts, isFinal)
+        if not pathFolder or not pathFolder.Parent then return end
+        for i = 1, #pts do
+            local pos = pts[i]
+            if i == 1 and lastRenderedPos and (pos - lastRenderedPos).Magnitude < 2 then
+                continue
+            end
+
+            local idx = nextPointIdx
+            nextPointIdx += 1
+            local label = idx == 0 and "Start" or ((isFinal and i == #pts) and "Finish" or tostring(idx))
+            if label == "Finish" then finishSpawned = true end
+
+            cleanupTable[idx] = cleanupTable[idx] or {}
+            local pointPart = new("Part", {
+                Name = "Point_" .. label, Shape = Enum.PartType.Ball,
+                Size = Vector3.new(CFG.pointSize, CFG.pointSize, CFG.pointSize),
+                CFrame = CFrame.new(pos), Anchored = true, CanCollide = false,
+                Color = CFG.pointColor, Material = Enum.Material.Neon,
+            }, pathFolder)
+            local light = new("PointLight", {Color = CFG.pointColor, Brightness = 2, Range = 10}, pointPart)
+            table.insert(cleanupTable[idx], pointPart)
+            table.insert(cleanupTable[idx], light)
+            activePoints[idx] = {pos = pos, label = label, part = pointPart}
+            activeCount += 1
+
+            if lastRenderedPos and lastRenderedIdx and activePoints[lastRenderedIdx] then
+                local dist = (pos - lastRenderedPos).Magnitude
+                if dist >= 0.05 then
+                    local linePart = new("Part", {
+                        Name = "Line_Segment_" .. idx,
+                        Size = Vector3.new(CFG.lineWidth, CFG.lineWidth, dist),
+                        CFrame = CFrame.lookAt(lastRenderedPos, pos) * CFrame.new(0, 0, -dist / 2),
+                        Anchored = true, CanCollide = false,
+                        Color = CFG.lineColor, Material = Enum.Material.Neon,
+                    }, pathFolder)
+                    cleanupTable[lastRenderedIdx] = cleanupTable[lastRenderedIdx] or {}
+                    table.insert(cleanupTable[lastRenderedIdx], linePart)
+                end
+            end
+
+            lastRenderedPos = pos
+            lastRenderedIdx = idx
+        end
+    end
+
+    local function resetVisuals(targetPos, onStatus)
+        clearRouteVisualsOnly()
+        activeTarget = targetPos
+        statusCb = onStatus
+        pathFolder = new("Folder", {Name = CFG.folderName}, Workspace)
+        dynamicLinePart = new("Part", {
+            Name = "DynamicLine_PlayerToTarget",
+            Size = Vector3.new(CFG.lineWidth, CFG.lineWidth, 0),
+            Anchored = true, CanCollide = false,
+            Color = CFG.dynamicLineColor, Material = Enum.Material.Neon,
+        }, pathFolder)
+    end
+
+    local startHeartbeat
+    local function triggerExtend(fromPos, playerPos, resetExisting, maxPts)
+        if extending or not activeTarget then return end
+        extending = true
+        lastExtendAt = os.clock()
+        lastExtendPlayerPos = playerPos
+        local gen = routeGen
+        local target = activeTarget
+
+        task.spawn(function()
+            local ok, pts, isFinal = pcall(function()
+                return computeBatch(fromPos, target, makeRayParams(), maxPts or CFG.batchPoints)
+            end)
+            extending = false
+            if gen ~= routeGen or not activeTarget or not pathFolder or not pathFolder.Parent then return end
+            if ok and pts and #pts >= 1 then
+                if resetExisting then
+                    local savedStatus = statusCb
+                    resetVisuals(target, savedStatus)
+                    gen = routeGen
+                    startHeartbeat()
+                end
+                appendPoints(pts, isFinal)
+            end
+        end)
+    end
+
+    function startHeartbeat()
+        if hbConn then hbConn:Disconnect() end
+        local gen = routeGen
+        hbConn = RunService.Heartbeat:Connect(function()
+            if gen ~= routeGen or not pathFolder or not pathFolder.Parent or not activeTarget then
+                if hbConn then hbConn:Disconnect() hbConn = nil end
+                return
+            end
+            local char = player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            if not root then return end
+
+            local playerPos = root.Position
+            local closestDist, targetPos, targetIndex = math.huge, nil, nil
+
+            for idx, data in pairs(activePoints) do
+                if data.part and data.part.Parent then
+                    local dist = (data.pos - playerPos).Magnitude
+                    if dist < closestDist then
+                        closestDist, targetPos, targetIndex = dist, data.pos, idx
+                    end
+                    if dist <= CFG.activationRadius then
+                        for j = minCleanIdx, idx do
+                            if activePoints[j] then
+                                activePoints[j] = nil
+                                activeCount = math.max(activeCount - 1, 0)
+                            end
+                            if cleanupTable[j] then
+                                for _, p in ipairs(cleanupTable[j]) do
+                                    if p and p.Parent then p:Destroy() end
+                                end
+                                cleanupTable[j] = nil
+                            end
+                        end
+                        minCleanIdx = math.max(minCleanIdx, idx + 1)
+                        if data.label == "Finish" then
+                            activeTarget = nil
+                            dynamicLinePart.Transparency = 1
+                            if hbConn then hbConn:Disconnect() hbConn = nil end
+                            if statusCb then statusCb(T("customPointDone"), Color3.fromRGB(100, 255, 140)) end
+                            return
+                        end
+                        break
+                    end
+                end
+            end
+
+            if targetPos and activePoints[targetIndex] then
+                local d = (targetPos - playerPos).Magnitude
+                if d >= 0.05 then
+                    dynamicLinePart.Transparency = 0
+                    dynamicLinePart.Size = Vector3.new(CFG.lineWidth, CFG.lineWidth, d)
+                    dynamicLinePart.CFrame = CFrame.lookAt(playerPos, targetPos) * CFrame.new(0, 0, -d / 2)
+                else
+                    dynamicLinePart.Transparency = 1
+                end
+            else
+                dynamicLinePart.Transparency = 1
+            end
+
+            if activeTarget and not finishSpawned and not extending and os.clock() - lastExtendAt >= 0.35 then
+                local moved = (not lastExtendPlayerPos) or (playerPos - lastExtendPlayerPos).Magnitude >= 12
+                if not targetPos or closestDist > CFG.reanchorDist then
+                    triggerExtend(playerPos, playerPos, true, CFG.batchPoints)
+                elseif activeCount <= CFG.extendTriggerPoints and (moved or activeCount <= 4) then
+                    local from = (lastRenderedIdx and activePoints[lastRenderedIdx]) and lastRenderedPos or playerPos
+                    local need = math.clamp(CFG.batchPoints - activeCount + 1, 15, CFG.batchPoints)
+                    triggerExtend(from, playerPos, false, need)
+                end
+            end
+        end)
+    end
+
+    function CustomPath.build(targetPos, onStatus, customMsg, keepMobEsp)
+        if CustomPath.building then return end
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not root then
+            if onStatus then onStatus(T("customPointNoChar"), COL_RED) end
+            return
+        end
+        if not keepMobEsp then clearMobEsp() end
+        CustomPath.building = true
+        if onStatus then onStatus(T("customPointBuilding"), Color3.fromRGB(255, 220, 100)) end
+
+        resetVisuals(targetPos, onStatus)
+        local gen = routeGen
+        local startPos = root.Position
+        lastExtendPlayerPos = startPos
+
+        task.spawn(function()
+            local ok, pts, isFinal = pcall(function()
+                return computeBatch(startPos, targetPos, makeRayParams(), CFG.batchPoints)
+            end)
+            CustomPath.building = false
+            if gen ~= routeGen or not pathFolder or not pathFolder.Parent then return end
+            if ok and pts and #pts >= 1 then
+                appendPoints(pts, isFinal)
+                startHeartbeat()
+                if onStatus then
+                    onStatus(customMsg or T("customPointBuilt"), Color3.fromRGB(100, 255, 140))
+                end
+            else
+                clearRouteVisualsOnly()
+                if onStatus then onStatus(T("pathError"), COL_RED) end
+            end
+        end)
+    end
+
+    function CustomPath.buildByInput(rawInput, onStatus)
+        if CustomPath.building then return end
+        local coords = CustomPath.parseCoords(rawInput)
+        if coords then
+            CustomPath.build(coords, onStatus)
+            return
+        end
+
+        local trimmed = (rawInput or ""):match("^%s*(.-)%s*$")
+        if trimmed == "" then
+            if onStatus then onStatus(T("customPointBadCoords"), COL_RED) end
+            return
+        end
+        if onStatus then onStatus(string.format(T("customPointSearching"), trimmed), Color3.fromRGB(255, 220, 100)) end
+
+        task.spawn(function()
+            local pos, foundName, isMob, wasExact = findObjectByName(trimmed)
+            if not pos then
+                if onStatus then onStatus(string.format(T("customPointNotFound"), trimmed), COL_RED) end
+                return
+            end
+            local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            local dist = root and math.floor((pos - root.Position).Magnitude) or 0
+            local msg
+            if isMob then
+                startMobEsp(foundName or trimmed, wasExact)
+                msg = string.format(T("customPointKillInfo"), foundName or trimmed, dist, describeSpawnArea(pos), math.floor(pos.X), math.floor(pos.Y), math.floor(pos.Z))
+            else
+                msg = string.format(T("customPointFoundObj"), foundName or trimmed, dist)
+            end
+            CustomPath.build(pos, onStatus, msg, isMob)
+        end)
+    end
+
+    function CustomPath.buildForQuest(onStatus)
+        if CustomPath.building then return end
+        if onStatus then onStatus(T("customPointQuestSearching"), Color3.fromRGB(255, 220, 100)) end
+
+        task.spawn(function()
+            local questTitle, uiTasks = readActiveQuestUI()
+            local _, desc = resolveActiveQuestKey(questTitle)
+            if type(desc) ~= "table" or type(desc.steps) ~= "table" then
+                if onStatus then onStatus(T("customPointQuestNone"), COL_RED) end
+                return
+            end
+
+            local chosenTask, chosenStep = nil, nil
+            for _, t in ipairs(uiTasks) do
+                if not t.done and desc.steps[t.task] then
+                    chosenTask, chosenStep = t.task, desc.steps[t.task]
+                    break
+                end
+            end
+            if not chosenStep and type(desc.order) == "table" then
+                for _, tName in ipairs(desc.order) do
+                    if desc.steps[tName] then chosenTask, chosenStep = tName, desc.steps[tName] break end
+                end
+            end
+            if not chosenStep then
+                for tName, st in pairs(desc.steps) do
+                    chosenTask, chosenStep = tName, st break
+                end
+            end
+            if not chosenStep then
+                if onStatus then onStatus(T("customPointQuestNone"), COL_RED) end
+                return
+            end
+
+            local kind = tostring(chosenStep.kind or "Other")
+            local targetPos = typeof(chosenStep.position) == "Vector3" and chosenStep.position or nil
+
+            if kind == "Kill" and type(chosenStep.target) == "string" then
+                -- Строгое совпадение имени, чтобы bebra не путалась со strong bebra
+                startMobEsp(chosenStep.target, true)
+                if not targetPos then
+                    targetPos = findMobByName(chosenStep.target, true)
+                end
+                if not targetPos then
+                    local res = askGuide("NearestMob", chosenStep.target)
+                    if type(res) == "table" and typeof(res.position) == "Vector3" then
+                        targetPos = res.position
+                    end
+                end
+                if not targetPos then
+                    targetPos = findKnownFloorMobPos(chosenStep.target, true)
+                end
+                if not targetPos then
+                    if onStatus then
+                        onStatus(string.format(T("customPointKillEspOnly"), chosenStep.target), Color3.fromRGB(255, 190, 110))
+                    end
+                    return
+                end
+                local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+                local dist = root and math.floor((targetPos - root.Position).Magnitude) or 0
+                local spawnDesc = describeSpawnArea(targetPos)
+                local msg = string.format(T("customPointKillInfo"), chosenStep.target, dist, spawnDesc, math.floor(targetPos.X), math.floor(targetPos.Y), math.floor(targetPos.Z))
+                CustomPath.build(targetPos, onStatus, msg, true)
+                return
+            end
+
+            clearMobEsp()
+            if not targetPos and kind == "Find" and type(chosenStep.rangeTo) == "string" then
+                local res = askGuide("ItemPosition", chosenStep.rangeTo)
+                if type(res) == "table" and typeof(res.position) == "Vector3" then
+                    targetPos = res.position
+                end
+            elseif not targetPos and type(chosenStep.rangeTo) == "string" then
+                local res = askGuide("ItemPosition", chosenStep.rangeTo)
+                if type(res) == "table" and typeof(res.position) == "Vector3" then
+                    targetPos = res.position
+                end
+            end
+
+            if not targetPos then
+                local searchHint = chosenStep.target or chosenStep.rangeTo or chosenTask
+                if searchHint then
+                    targetPos = findObjectByName(searchHint)
+                end
+            end
+
+            if not targetPos then
+                if onStatus then
+                    onStatus(string.format(T("customPointQuestOther"), kind, tostring(chosenTask)), Color3.fromRGB(255, 200, 120))
+                end
+                return
+            end
+
+            local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+            local dist = root and math.floor((targetPos - root.Position).Magnitude) or 0
+            local label = string.format("[%s] %s (~%d stud)", kind, tostring(chosenStep.target or chosenTask), dist)
+            CustomPath.build(targetPos, onStatus, "✅ " .. label)
+        end)
+    end
 end
 
 ------------------------------------------------------------------
@@ -1793,9 +2867,131 @@ local function showPaths()
     clearContent()
     title(T("pathsTitle"))
     local fd = currentFloorData()
-    if not fd then title(T("unknownFloor"), COL_RED) return end
-    note(string.format(T("youAreOnFloor"), fd[2], fd[1]))
-    local entries = PATHS[fd[1]]
+    if fd then
+        note(string.format(T("youAreOnFloor"), fd[2], fd[1]))
+    else
+        note(T("unknownFloor"), COL_RED)
+    end
+
+    -- Кнопка и панель «Своя точка» (работает на любом этаже)
+    local customPanel
+    local customBtn = button("📍 " .. T("customPointBtn"), function()
+        customPanel.Visible = not customPanel.Visible
+    end)
+    customBtn.TextColor3 = Color3.fromRGB(160, 220, 255)
+    customBtn.Font = Enum.Font.GothamBold
+
+    customPanel = put(new("Frame", {
+        Size = UDim2.new(1, -15, 0, 212),
+        BackgroundColor3 = Color3.fromRGB(40, 40, 55),
+        BorderSizePixel = 0,
+        Visible = false,
+    }))
+    round(customPanel, 9)
+
+    local coordBox = new("TextBox", {
+        Size = UDim2.new(1, -110, 0, 38),
+        Position = UDim2.new(0, 10, 0, 10),
+        BackgroundColor3 = Color3.fromRGB(25, 25, 35),
+        TextColor3 = Color3.new(1, 1, 1),
+        PlaceholderText = T("customPointHint"),
+        PlaceholderColor3 = Color3.fromRGB(140, 140, 160),
+        Text = CustomPath.lastInput,
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 17,
+        ClearTextOnFocus = false,
+    }, customPanel)
+    round(coordBox, 7)
+    coordBox.FocusLost:Connect(function()
+        CustomPath.lastInput = coordBox.Text
+    end)
+
+    local myPosBtn = new("TextButton", {
+        Size = UDim2.new(0, 85, 0, 38),
+        Position = UDim2.new(1, -95, 0, 10),
+        BackgroundColor3 = Color3.fromRGB(70, 70, 95),
+        TextColor3 = COL_TXT,
+        Text = T("customPointMyPos"),
+        Font = Enum.Font.GothamBold,
+        TextSize = 16,
+    }, customPanel)
+    round(myPosBtn, 7)
+
+    local buildBtn = new("TextButton", {
+        Size = UDim2.new(0.5, -14, 0, 40),
+        Position = UDim2.new(0, 10, 0, 56),
+        BackgroundColor3 = Color3.fromRGB(45, 110, 65),
+        TextColor3 = Color3.new(1, 1, 1),
+        Text = T("customPointBuild"),
+        Font = Enum.Font.GothamBold,
+        TextSize = 17,
+    }, customPanel)
+    round(buildBtn, 7)
+
+    local clearBtn = new("TextButton", {
+        Size = UDim2.new(0.5, -14, 0, 40),
+        Position = UDim2.new(0.5, 4, 0, 56),
+        BackgroundColor3 = Color3.fromRGB(130, 55, 55),
+        TextColor3 = Color3.new(1, 1, 1),
+        Text = T("customPointClear"),
+        Font = Enum.Font.GothamBold,
+        TextSize = 17,
+    }, customPanel)
+    round(clearBtn, 7)
+
+    local questBtn = new("TextButton", {
+        Size = UDim2.new(1, -20, 0, 40),
+        Position = UDim2.new(0, 10, 0, 104),
+        BackgroundColor3 = Color3.fromRGB(55, 90, 145),
+        TextColor3 = Color3.new(1, 1, 1),
+        Text = T("customPointQuest"),
+        Font = Enum.Font.GothamBold,
+        TextSize = 17,
+    }, customPanel)
+    round(questBtn, 7)
+
+    local statusLbl = new("TextLabel", {
+        Size = UDim2.new(1, -20, 0, 54),
+        Position = UDim2.new(0, 10, 0, 150),
+        BackgroundTransparency = 1,
+        Text = "",
+        TextColor3 = Color3.fromRGB(180, 220, 255),
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 15,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextWrapped = true,
+    }, customPanel)
+
+    local function setStatus(msg, col)
+        if statusLbl.Parent then
+            statusLbl.Text = msg
+            statusLbl.TextColor3 = col or Color3.fromRGB(180, 220, 255)
+        end
+    end
+
+    myPosBtn.MouseButton1Click:Connect(function()
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not root then setStatus(T("customPointNoChar"), COL_RED) return end
+        local p = root.Position
+        coordBox.Text = string.format("%.2f, %.2f, %.2f", p.X, p.Y, p.Z)
+        CustomPath.lastInput = coordBox.Text
+    end)
+
+    buildBtn.MouseButton1Click:Connect(function()
+        CustomPath.lastInput = coordBox.Text
+        CustomPath.buildByInput(coordBox.Text, setStatus)
+    end)
+
+    questBtn.MouseButton1Click:Connect(function()
+        CustomPath.buildForQuest(setStatus)
+    end)
+
+    clearBtn.MouseButton1Click:Connect(function()
+        CustomPath.clear()
+        setStatus(T("customPointCleared"), Color3.fromRGB(255, 200, 120))
+    end)
+
+    local entries = fd and PATHS[fd[1]]
     if not entries then note(T("noPathsForFloor"), Color3.fromRGB(200, 200, 200)) return end
 
     for _, e in ipairs(entries) do
@@ -2085,6 +3281,7 @@ getgenv().PidromaniaHubStop = function()
     cleanupResurrection()
     destroyPlayerListGui()
     clearQuestEsp()
+    CustomPath.clear()
     for _, c in ipairs(connections) do c:Disconnect() end
     for name in pairs(espObjects) do removeEsp(name) end
     if F.loop then pcall(task.cancel, F.loop) end
