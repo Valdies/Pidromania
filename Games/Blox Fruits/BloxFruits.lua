@@ -763,112 +763,145 @@ local function freezePlayer()
 end
 local function unfreezePlayer() if Connections.freeze then Connections.freeze:Disconnect() Connections.freeze = nil end end
 
--- === ПЛАВНЫЙ BRING MOBS ПОД НОГИ ===
+-- === HARD BRING / FREEZE MOBS ===
+-- Фиксируем только HumanoidRootPart, как в рабочем Nearby Mob Freezer.
+-- Не меняем Humanoid states, WalkSpeed, JumpPower или CanCollide.
 local function registerBroughtMob(mob, hum)
-	if broughtMobs[mob] then return end
-	local parts = {}
-	for _, pt in ipairs(mob:GetDescendants()) do
-		if pt:IsA("BasePart") then parts[pt] = pt.CanCollide pt.CanCollide = false end
-	end
-	broughtMobs[mob] = { ws = hum.WalkSpeed, jp = hum.JumpPower, parts = parts }
+    if not mob or not mob.Parent or not hum or not hum.Parent then return end
+    if broughtMobs[mob] then return end
+
+    local root = mob:FindFirstChild("HumanoidRootPart")
+    if not root or not root:IsA("BasePart") then return end
+
+    broughtMobs[mob] = {
+        root = root,
+        wasAnchored = root.Anchored,
+    }
+
+    -- Не закрепляем моб во время притягивания: сначала даём ему переместиться.
+end
+
+local function applyBroughtMobLock(mob)
+    local info = broughtMobs[mob]
+    if not info or not mob or not mob.Parent then return end
+
+    local root = info.root
+    if root and root.Parent then
+        root.Anchored = true
+    end
 end
 
 local function restoreBroughtMob(mob)
-	local info = broughtMobs[mob]
-	if not info then return end
-	if mob and mob.Parent then
-		local hum = mob:FindFirstChild("Humanoid")
-		if hum and info.ws then hum.WalkSpeed = info.ws end
-		if hum and info.jp then hum.JumpPower = info.jp end
-		for pt, wasCC in pairs(info.parts) do
-			if pt and pt.Parent then pt.CanCollide = wasCC end
-		end
-	end
-	broughtMobs[mob] = nil
+    local info = broughtMobs[mob]
+    if not info then return end
+
+    local root = info.root
+    if root and root.Parent then
+        root.Anchored = info.wasAnchored
+    end
+
+    broughtMobs[mob] = nil
 end
 
 local function restoreAllBroughtMobs()
-	for mob, _ in pairs(broughtMobs) do restoreBroughtMob(mob) end
-	table.clear(broughtMobs)
-	anchorMob = nil
-	anchorPos = nil
+    for mob in pairs(broughtMobs) do
+        restoreBroughtMob(mob)
+    end
+    table.clear(broughtMobs)
+    anchorMob = nil
+    anchorPos = nil
 end
 
 local function startBringMobs()
-	if Connections.bringMobs then return end
-	State.bringMobsEnabled = true
-	Connections.bringMobs = RunService.Heartbeat:Connect(function(dt)
-		if not State.bringMobsEnabled or PvpState.active or not isFarmingOrAttacking() then
-			if next(broughtMobs) ~= nil or anchorMob ~= nil then restoreAllBroughtMobs() end
-			return
-		end
-		if sethiddenproperty then pcall(function() sethiddenproperty(player, "SimulationRadius", math.huge) end) end
+    if Connections.bringMobs then return end
+    State.bringMobsEnabled = true
+    Connections.bringMobs = RunService.Heartbeat:Connect(function(dt)
+        if not State.bringMobsEnabled or PvpState.active or not isFarmingOrAttacking() then
+            if next(broughtMobs) ~= nil or anchorMob ~= nil then restoreAllBroughtMobs() end
+            return
+        end
+        if sethiddenproperty then
+            pcall(function() sethiddenproperty(player, "SimulationRadius", math.huge) end)
+        end
 
-		local char = player.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart")
-		local myHum = char and char:FindFirstChildOfClass("Humanoid")
-		local enemies = Workspace:FindFirstChild("Enemies")
-		if not (hrp and myHum and myHum.Health > 0 and enemies) then return end
+        local char = player.Character
+        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local myHum = char and char:FindFirstChildOfClass("Humanoid")
+        local enemies = Workspace:FindFirstChild("Enemies")
+        if not (hrp and myHum and myHum.Health > 0 and enemies) then return end
 
-		local curHover = State.currentHoverMob
-		local curHoverRoot = curHover and curHover.Parent and curHover:FindFirstChild("HumanoidRootPart")
-		local curHoverHum = curHover and curHover.Parent and curHover:FindFirstChild("Humanoid")
-		local hasValidAnchor = curHoverRoot and curHoverHum and curHoverHum.Health > 0
+        local curHover = State.currentHoverMob
+        local curHoverRoot = curHover and curHover.Parent and curHover:FindFirstChild("HumanoidRootPart")
+        local curHoverHum = curHover and curHover.Parent and curHover:FindFirstChild("Humanoid")
+        local hasValidAnchor = curHoverRoot and curHoverHum and curHoverHum.Health > 0
 
-		local gatherPos
-		if hasValidAnchor then
-			if anchorMob ~= curHover then anchorMob = curHover anchorPos = curHoverRoot.Position end
-			gatherPos = anchorPos
-		else
-			anchorMob = nil
-			anchorPos = nil
-			if State.mobFarmBelowActive then
-				gatherPos = hrp.Position + Vector3.new(0, 15, 0)
-			elseif State.isQuestFarming or State.isMaterialFarming or State.isAutoRaiding or State.isBonesFarming or State.isCakeFarming or State.mobFarmAboveActive or State.fruitFarmActive or State.masteryFarmActive or State.raidHoverActive then
-				gatherPos = hrp.Position - Vector3.new(0, 15, 0)
-			else
-				gatherPos = hrp.Position - Vector3.new(0, 3, 0)
-			end
-		end
+        local gatherPos
+        if hasValidAnchor then
+            if anchorMob ~= curHover then
+                anchorMob = curHover
+                anchorPos = curHoverRoot.Position
+            end
+            gatherPos = anchorPos
+        else
+            anchorMob, anchorPos = nil, nil
+            if State.mobFarmBelowActive then
+                gatherPos = hrp.Position + Vector3.new(0, 15, 0)
+            elseif State.isQuestFarming or State.isMaterialFarming or State.isAutoRaiding or State.isBonesFarming or State.isCakeFarming or State.mobFarmAboveActive or State.fruitFarmActive or State.masteryFarmActive or State.raidHoverActive then
+                gatherPos = hrp.Position - Vector3.new(0, 15, 0)
+            else
+                gatherPos = hrp.Position - Vector3.new(0, 3, 0)
+            end
+        end
 
-		local questFilter = (State.isQuestFarming and State.currentQuestTarget) or nil
-		local seen = {}
+        local questFilter = (State.isQuestFarming and State.currentQuestTarget) or nil
+        local seen = {}
+        for _, mob in ipairs(enemies:GetChildren()) do
+            local hum = mob:FindFirstChildOfClass("Humanoid")
+            local root = mob:FindFirstChild("HumanoidRootPart")
+            if hum and hum.Health > 0 and root and root:IsA("BasePart") then
+                local matches = not questFilter or mob.Name == questFilter
+                local delta = gatherPos - root.Position
+                local dist = delta.Magnitude
+                if matches and (dist <= BRING_RADIUS or broughtMobs[mob]) then
+                    seen[mob] = true
+                    registerBroughtMob(mob, hum)
 
-		for _, mob in ipairs(enemies:GetChildren()) do
-			local hum = mob:FindFirstChild("Humanoid")
-			local mr = mob:FindFirstChild("HumanoidRootPart")
-			if hum and hum:IsA("Humanoid") and hum.Health > 0 and mr then
-				local match = (not questFilter) or (mob.Name == questFilter)
-				local delta = gatherPos - mr.Position
-				local dist = delta.Magnitude
-				if match and dist <= BRING_RADIUS then
-					seen[mob] = true
-					registerBroughtMob(mob, hum)
-					hum.WalkSpeed = 0
-					hum.JumpPower = 0
-					if mob == anchorMob then
-						mr.CFrame = CFrame.new(anchorPos)
-					elseif dist > 2 then
-						mr.CFrame = CFrame.new(mr.Position + delta.Unit * math.min(dist, BRING_SPEED * dt))
-					else
-						mr.CFrame = CFrame.new(gatherPos)
-					end
-					mr.AssemblyLinearVelocity = Vector3.zero
-					mr.AssemblyAngularVelocity = Vector3.zero
-				end
-			end
-		end
+                    local targetPos = (mob == anchorMob) and anchorPos or gatherPos
+                    local remaining = (targetPos - root.Position).Magnitude
+                    local info = broughtMobs[mob]
 
-		for mob, _ in pairs(broughtMobs) do
-			if not seen[mob] then restoreBroughtMob(mob) end
-		end
-	end)
+                    if remaining > 2 then
+                        -- Во время перемещения не анкерим корень: серверу проще
+                        -- подтвердить позицию моба и последующие попадания.
+                        if info and not info.wasAnchored then
+                            root.Anchored = false
+                        end
+                        local moveDelta = targetPos - root.Position
+                        root.CFrame = CFrame.new(root.Position + moveDelta.Unit * math.min(remaining, BRING_SPEED * dt))
+                    else
+                        root.CFrame = CFrame.new(targetPos)
+                        root.AssemblyLinearVelocity = Vector3.zero
+                        root.AssemblyAngularVelocity = Vector3.zero
+                        -- Фриз включается только после того, как моб уже приведён.
+                        applyBroughtMobLock(mob)
+                    end
+                end
+            end
+        end
+
+        for mob in pairs(broughtMobs) do
+            if not seen[mob] then restoreBroughtMob(mob) end
+        end
+    end)
 end
 
 local function stopBringMobs()
-	State.bringMobsEnabled = false
-	if Connections.bringMobs then Connections.bringMobs:Disconnect() Connections.bringMobs = nil end
-	restoreAllBroughtMobs()
+    State.bringMobsEnabled = false
+    if Connections.bringMobs then
+        Connections.bringMobs:Disconnect()
+        Connections.bringMobs = nil
+    end
+    restoreAllBroughtMobs()
 end
 
 local function moveScriptMouseTo(x, y)
@@ -1283,8 +1316,7 @@ local function startMobFarmAbove()
 				hrp.CFrame = CFrame.new(frozenCFrame.Position) * (hrp.CFrame - hrp.Position)
 				hrp.AssemblyLinearVelocity = Vector3.zero
 				hrp.AssemblyAngularVelocity = Vector3.zero
-				mobHum.WalkSpeed = 0
-				mobHum.JumpPower = 0
+				applyBroughtMobLock(lockedMob)
 				mobRoot.CFrame = CFrame.new(anchorPos)
 				mobRoot.AssemblyLinearVelocity = Vector3.zero
 				mobRoot.AssemblyAngularVelocity = Vector3.zero
@@ -1354,8 +1386,7 @@ local function startMobFarmBelow()
 				hrp.CFrame = CFrame.new(frozenCFrame.Position) * (hrp.CFrame - hrp.Position)
 				hrp.AssemblyLinearVelocity = Vector3.zero
 				hrp.AssemblyAngularVelocity = Vector3.zero
-				mobHum.WalkSpeed = 0
-				mobHum.JumpPower = 0
+				applyBroughtMobLock(lockedMob)
 				mobRoot.CFrame = CFrame.new(anchorPos)
 				mobRoot.AssemblyLinearVelocity = Vector3.zero
 				mobRoot.AssemblyAngularVelocity = Vector3.zero
