@@ -31,7 +31,7 @@ end
 local translations = {
 	ru = {
 		hubTitle = "Pidromania Hub: Blox Fruits", minimizedTitle = "Pidromania Hub", byAuthor = "by @Pidromania",
-		floor = "Море", farm = "Фарм", locations = "Локации", tools = "Инструменты", shop = "Shop", settings = "Настройки",
+		floor = "Море", farm = "Фарм", locations = "Локации", tools = "Инструменты", shop = "Магазин", settings = "Настройки",
 		selectFloor = "Выберите море:", floorFmt = "Море %d — %s",
 		sea1 = "Первое море", sea2 = "Второе море", sea3 = "Третье море",
 		selectLocation = "Выберите локацию:",
@@ -46,7 +46,7 @@ local translations = {
 		raidWindowTitle = "Выберите тему рейда",
 		raidFruitToggle = "Брать обычный фрукт из инвентаря (рейд)",
 		bonesFarmToggle = "Фарм костей", cakeFarmToggle = "Фарм Cake Prince",
-		shopTitle = "Магазин:", bonesRollToggle = "Автокрутка костей", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM",
+		shopTitle = "Магазин:", bonesRollToggle = "Автокрутка костей", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM", fruitPullToggle = "Притягивание фруктов",
 		cakeRemainFmt = "Осталось: %d", cakePortalOpen = "Портал открыт!", cakeBossActive = "Босс на арене!", cakeUnknown = "Осталось: ?",
 		bringMobsToggle = "Притягивать мобов (под ноги)",
 		selectMaterialBtn = "Выбрать материал...", noMaterialSelected = "Сначала выберите материал!",
@@ -104,7 +104,7 @@ local translations = {
 		raidWindowTitle = "Select raid theme",
 		raidFruitToggle = "Take common fruit from inventory (raid)",
 		bonesFarmToggle = "Bones Farm", cakeFarmToggle = "Cake Prince Farm",
-		shopTitle = "Shop:", bonesRollToggle = "Auto Bones Roll", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM",
+		shopTitle = "Shop:", bonesRollToggle = "Auto Bones Roll", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM", fruitPullToggle = "Fruit Attraction",
 		cakeRemainFmt = "Left: %d", cakePortalOpen = "Portal open!", cakeBossActive = "Boss spawned!", cakeUnknown = "Left: ?",
 		bringMobsToggle = "Bring Mobs (under feet)",
 		selectMaterialBtn = "Select material...", noMaterialSelected = "Select a material first!",
@@ -162,7 +162,7 @@ local translations = {
 		raidWindowTitle = "Оберіть тему рейду",
 		raidFruitToggle = "Брати звичайний фрукт з інвентарю (рейд)",
 		bonesFarmToggle = "Фарм костей", cakeFarmToggle = "Фарм Cake Prince",
-		shopTitle = "Магазин:", bonesRollToggle = "Автопрокрутка кісток", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM",
+		shopTitle = "Магазин:", bonesRollToggle = "Автопрокрутка кісток", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM", fruitPullToggle = "Притягування фруктів",
 		cakeRemainFmt = "Залилось: %d", cakePortalOpen = "Портал відкрито!", cakeBossActive = "Бос на арені!", cakeUnknown = "Залишилось: ?",
 		bringMobsToggle = "Притягувати мобів (під ноги)",
 		selectMaterialBtn = "Обрати матеріал...", noMaterialSelected = "Спочатку оберіть матеріал!",
@@ -260,7 +260,7 @@ local State = {
 	selectedSkills = { Z = true, X = true, C = true, V = true, F = false },
 	isFrozen = false, isQuestFarming = false, isMaterialFarming = false, isAutoRaiding = false,
 	useInventoryFruitForRaid = false,
-	isBonesFarming = false, isBonesRolling = false, isCakeFarming = false, isChristmasGiftFarming = false,
+	isBonesFarming = false, isBonesRolling = false, isFruitPulling = false, isCakeFarming = false, isChristmasGiftFarming = false,
 	isFishing = false, fishStatusText = nil,
 	cakeStatusText = nil, cakeRemaining = nil,
 	activeLocationFlight = nil,
@@ -278,7 +278,7 @@ local function T(k)
 	return tbl[k] or translations.ru[k] or k
 end
 
-local SessionIds = { quest = 0, material = 0, bones = 0, bonesShop = 0, cake = 0, raid = 0, fish = 0, christmasGift = 0 }
+local SessionIds = { quest = 0, material = 0, bones = 0, bonesShop = 0, fruitPull = 0, cake = 0, raid = 0, fish = 0, christmasGift = 0 }
 local Connections = {}
 local UIRefs = { toggleUpdaters = {}, locBtns = {} }
 local MAX_FLIGHT_SPEED = 204
@@ -1835,6 +1835,64 @@ end
 local function stopBonesRolling()
 	SessionIds.bonesShop += 1
 	State.isBonesRolling = false
+end
+
+-- === SHOP: FRUIT ATTRACTION ===
+local function findDroppedFruits()
+	local fruits = {}
+	for _, obj in ipairs(Workspace:GetDescendants()) do
+		if obj:IsA("Tool") and obj.Name:lower():find("fruit", 1, true) then
+			local handle = obj:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				table.insert(fruits, handle)
+			end
+		elseif obj.Name == "Ice Fruit" then
+			local handle = obj:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				table.insert(fruits, handle)
+			end
+		end
+	end
+	return fruits
+end
+
+local function startFruitPulling()
+	if State.isFruitPulling then return end
+	SessionIds.fruitPull += 1
+	local myId = SessionIds.fruitPull
+	State.isFruitPulling = true
+
+	task.spawn(function()
+		while State.isFruitPulling and SessionIds.fruitPull == myId do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+
+			if root then
+				for _, handle in ipairs(findDroppedFruits()) do
+					if not State.isFruitPulling or SessionIds.fruitPull ~= myId then
+						break
+					end
+
+					pcall(function()
+						handle.CFrame = root.CFrame
+						handle.AssemblyLinearVelocity = Vector3.zero
+						if firetouchinterest then
+							firetouchinterest(root, handle, 0)
+							task.wait(0.05)
+							firetouchinterest(root, handle, 1)
+						end
+					end)
+				end
+			end
+
+			task.wait(0.2)
+		end
+	end)
+end
+
+local function stopFruitPulling()
+	SessionIds.fruitPull += 1
+	State.isFruitPulling = false
 end
 
 -- === CHRISTMAS GIFT FARM ===
@@ -3784,6 +3842,17 @@ local function rebuildGUI(initialTab)
 		end)
 		giftSw.Position = UDim2.new(0,7.5,0,y)
 		y += 55
+
+		local fruitSw = createToggleSwitch(cc, T("fruitPullToggle"), State.isFruitPulling, function(enabled)
+			if enabled then
+				startFruitPulling()
+			else
+				stopFruitPulling()
+			end
+		end)
+		fruitSw.Position = UDim2.new(0,7.5,0,y)
+		y += 55
+
 		cc.CanvasSize = UDim2.new(0,0,0,y+15)
 	end
 
