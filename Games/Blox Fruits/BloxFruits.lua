@@ -1100,12 +1100,14 @@ end
 local function sendMouseClick()
 	if isMousePausedByUser() then return end
 	if State.inputMethod == "Keypress" and mouse1click then mouse1click() return end
-	local cam = Workspace.CurrentCamera
-	if not cam then return end
-	local cx, cy = cam.ViewportSize.X * 0.5, cam.ViewportSize.Y * 0.5
-	VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 0)
+	if not VirtualInputManager then return end
+	-- Безопасная точка для обычного авто-клика: самый верхний левый пиксель.
+	-- Прицельные клики по объектам/воде/кнопкам ниже остаются на своих координатах,
+	-- иначе эти функции перестанут попадать в нужную цель.
+	local clickX, clickY = 1, 1
+	VirtualInputManager:SendMouseButtonEvent(clickX, clickY, 0, true, game, 0)
 	task.wait(0.05)
-	VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 0)
+	VirtualInputManager:SendMouseButtonEvent(clickX, clickY, 0, false, game, 0)
 end
 
 local function useNextSelectedSkill(tool, targetRoot)
