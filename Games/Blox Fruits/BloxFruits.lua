@@ -34,7 +34,7 @@ local translations = {
 		floor = "Море", farm = "Фарм", locations = "Локации", tools = "Инструменты", shop = "Магазин", settings = "Настройки",
 		selectFloor = "Выберите море:", floorFmt = "Море %d — %s",
 		sea1 = "Первое море", sea2 = "Второе море", sea3 = "Третье море",
-		selectLocation = "Выберите локацию:",
+		selectLocation = "Выберите локацию:", noLocations = "Нет локаций",
 		submergeBtn = "Погрузиться в Подводный мир (Submarine)",
 		submergeFlyingBtn = "Летим к Submarine... (нажмите для отмены)",
 		mysteriousForceBtn = "Great Tree — Mysterious Force (Триал)",
@@ -46,13 +46,13 @@ local translations = {
 		raidWindowTitle = "Выберите тему рейда",
 		raidFruitToggle = "Брать обычный фрукт из инвентаря (рейд)",
 		bonesFarmToggle = "Фарм костей", cakeFarmToggle = "Фарм Cake Prince",
-		shopTitle = "Магазин:", bonesRollToggle = "Автокрутка костей", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM", fruitPullToggle = "Притягивание фруктов",
+		shopTitle = "Магазин:", fruitRollToggle = "Автокрутка фруктов (Zioles)", bonesRollToggle = "Автокрутка костей", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM", fruitPullToggle = "Притягивание фруктов",
 		cakeRemainFmt = "Осталось: %d", cakePortalOpen = "Портал открыт!", cakeBossActive = "Босс на арене!", cakeUnknown = "Осталось: ?",
 		bringMobsToggle = "Притягивать мобов (под ноги)",
 		selectMaterialBtn = "Выбрать материал...", noMaterialSelected = "Сначала выберите материал!",
 		materialWindowTitle = "Выберите материал для фарма", mainWeaponTitle = "Основное оружие:",
 		selectSkillsBtn = "Выбрать скиллы", skillsNone = "(нет)", skillWindowTitle = "Скиллы для атаки",
-		skillToggleFmt = "Скилл [%s]", doneBtn = "Готово", inputMethodFmt = "Метод скиллов/Gun: %s",
+		skillToggleFmt = "Скилл [%s]", doneBtn = "Готово", inputMethodFmt = "Метод стрельбы Gun: %s",
 		farmSkillsToggle = "Скилловать при фарме",
 		weaponAttackToggle = "Атака M1 (Melee/Sword/Fruit)", mobFarmAboveToggle = "Фарм мобов (+15Y)",
 		mobFarmBelowToggle = "Фарм мобов (-15Y)", fruitFarmToggle = "Фарм фруктом (+15Y)",
@@ -92,7 +92,7 @@ local translations = {
 		floor = "Sea", farm = "Farm", locations = "Locations", tools = "Tools", shop = "Shop", settings = "Settings",
 		selectFloor = "Select sea:", floorFmt = "Sea %d — %s",
 		sea1 = "First Sea", sea2 = "Second Sea", sea3 = "Third Sea",
-		selectLocation = "Select location:",
+		selectLocation = "Select location:", noLocations = "No locations",
 		submergeBtn = "Dive to Submerged Island (Submarine)",
 		submergeFlyingBtn = "Flying to Submarine... (click to cancel)",
 		mysteriousForceBtn = "Great Tree — Mysterious Force (Trial)",
@@ -104,13 +104,13 @@ local translations = {
 		raidWindowTitle = "Select raid theme",
 		raidFruitToggle = "Take common fruit from inventory (raid)",
 		bonesFarmToggle = "Bones Farm", cakeFarmToggle = "Cake Prince Farm",
-		shopTitle = "Shop:", bonesRollToggle = "Auto Bones Roll", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM", fruitPullToggle = "Fruit Attraction",
+		shopTitle = "Shop:", fruitRollToggle = "Auto Fruit Roll (Zioles)", bonesRollToggle = "Auto Bones Roll", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM", fruitPullToggle = "Fruit Attraction",
 		cakeRemainFmt = "Left: %d", cakePortalOpen = "Portal open!", cakeBossActive = "Boss spawned!", cakeUnknown = "Left: ?",
 		bringMobsToggle = "Bring Mobs (under feet)",
 		selectMaterialBtn = "Select material...", noMaterialSelected = "Select a material first!",
 		materialWindowTitle = "Select material to farm", mainWeaponTitle = "Main weapon:",
 		selectSkillsBtn = "Select skills", skillsNone = "(none)", skillWindowTitle = "Attack skills",
-		skillToggleFmt = "Skill [%s]", doneBtn = "Done", inputMethodFmt = "Skill/Gun method: %s",
+		skillToggleFmt = "Skill [%s]", doneBtn = "Done", inputMethodFmt = "Gun input method: %s",
 		farmSkillsToggle = "Use skills when farming",
 		weaponAttackToggle = "M1 Attack (Melee/Sword/Fruit)", mobFarmAboveToggle = "Mob Farm (+15Y)",
 		mobFarmBelowToggle = "Mob Farm (-15Y)", fruitFarmToggle = "Fruit Farm (+15Y)",
@@ -150,7 +150,7 @@ local translations = {
 		floor = "Море", farm = "Фарм", locations = "Локації", tools = "Інструменти", shop = "Shop", settings = "Налаштування",
 		selectFloor = "Оберіть море:", floorFmt = "Море %d — %s",
 		sea1 = "Перше море", sea2 = "Друге море", sea3 = "Третє море",
-		selectLocation = "Оберіть локацію:",
+		selectLocation = "Оберіть локацію:", noLocations = "Немає локацій",
 		submergeBtn = "Зануритися у Підводний світ (Submarine)",
 		submergeFlyingBtn = "Летимо до Submarine... (натисніть для скасування)",
 		mysteriousForceBtn = "Great Tree — Mysterious Force (Тріал)",
@@ -162,13 +162,13 @@ local translations = {
 		raidWindowTitle = "Оберіть тему рейду",
 		raidFruitToggle = "Брати звичайний фрукт з інвентарю (рейд)",
 		bonesFarmToggle = "Фарм костей", cakeFarmToggle = "Фарм Cake Prince",
-		shopTitle = "Магазин:", bonesRollToggle = "Автопрокрутка кісток", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM", fruitPullToggle = "Притягування фруктів",
+		shopTitle = "Магазин:", fruitRollToggle = "Автопрокрутка фруктів (Zioles)", bonesRollToggle = "Автопрокрутка кісток", christmasGiftFarmToggle = "CHRISTMAS GIFT FARM", fruitPullToggle = "Притягування фруктів",
 		cakeRemainFmt = "Залилось: %d", cakePortalOpen = "Портал відкрито!", cakeBossActive = "Бос на арені!", cakeUnknown = "Залишилось: ?",
 		bringMobsToggle = "Притягувати мобів (під ноги)",
 		selectMaterialBtn = "Обрати матеріал...", noMaterialSelected = "Спочатку оберіть матеріал!",
 		materialWindowTitle = "Оберіть матеріал для фарму", mainWeaponTitle = "Основна зброя:",
 		selectSkillsBtn = "Обрати скіли", skillsNone = "(немає)", skillWindowTitle = "Скіли для атаки",
-		skillToggleFmt = "Скіл [%s]", doneBtn = "Готово", inputMethodFmt = "Метод скілів/Gun: %s",
+		skillToggleFmt = "Скіл [%s]", doneBtn = "Готово", inputMethodFmt = "Метод стрільби Gun: %s",
 		farmSkillsToggle = "Скілувати при фармі",
 		weaponAttackToggle = "Атака M1 (Melee/Sword/Fruit)", mobFarmAboveToggle = "Фарм мобів (+15Y)",
 		mobFarmBelowToggle = "Фарм мобів (-15Y)", fruitFarmToggle = "Фарм фруктом (+15Y)",
@@ -261,7 +261,7 @@ local State = {
 	isFrozen = false, isQuestFarming = false, isMaterialFarming = false, isAutoRaiding = false,
 	useInventoryFruitForRaid = false,
 	isBonesFarming = false, isBonesRolling = false, isFruitPulling = false, isCakeFarming = false, isChristmasGiftFarming = false,
-	isFishing = false, fishStatusText = nil,
+	isFishing = false, fishStatusText = nil, isFruitRolling = false,
 	cakeStatusText = nil, cakeRemaining = nil,
 	activeLocationFlight = nil,
 	selectedMaterialType = nil, selectedRaidTheme = nil,
@@ -278,7 +278,7 @@ local function T(k)
 	return tbl[k] or translations.ru[k] or k
 end
 
-local SessionIds = { quest = 0, material = 0, bones = 0, bonesShop = 0, fruitPull = 0, cake = 0, raid = 0, fish = 0, christmasGift = 0 }
+local SessionIds = { quest = 0, material = 0, bones = 0, bonesShop = 0, fruitPull = 0, cake = 0, raid = 0, fish = 0, christmasGift = 0, fruitRoll = 0 }
 local Connections = {}
 local UIRefs = { toggleUpdaters = {}, locBtns = {} }
 local MAX_FLIGHT_SPEED = 204
@@ -323,7 +323,7 @@ end
 
 local function isAnyFarmActive()
 	return State.isQuestFarming or State.isMaterialFarming or State.isAutoRaiding
-		or State.isBonesFarming or State.isCakeFarming or State.isChristmasGiftFarming or State.isFishing or State.activeLocationFlight ~= nil
+		or State.isBonesFarming or State.isCakeFarming or State.isChristmasGiftFarming or State.isFishing or State.isFruitRolling or State.activeLocationFlight ~= nil
 		or State.mobFarmAboveActive or State.mobFarmBelowActive or State.fruitFarmActive or State.masteryFarmActive
 		or State.raidHoverActive or PvpState.active
 end
@@ -399,23 +399,31 @@ local function ensureHakiEnabled()
 end
 
 local FLOORS = { {1,"sea1",100117331123089}, {2,"sea2",79091703265657}, {3,"sea3",85211729168715} }
+
+local function getCurrentSea()
+	local placeId = game.PlaceId
+	for _, floorData in ipairs(FLOORS) do
+		if placeId == floorData[3] then return floorData[1] end
+	end
+	return 0
+end
 local QUESTList = {
 	{Name="BanditQuest1",Stage=1,MinLevel=0,MaxLevel=9,Target="Bandit",Count=5,SpawnLocation=Vector3.new(1145.0,17.0,1634.0)},
 	{Name="JungleQuest",Stage=1,MinLevel=10,MaxLevel=14,Target="Monkey",Count=6,SpawnLocation=Vector3.new(-1612.6,37.2,141.5)},
 	{Name="JungleQuest",Stage=2,MinLevel=15,MaxLevel=29,Target="Gorilla",Count=8,SpawnLocation=Vector3.new(-1307.2,19.0,-479.4)},
-	{Name="PirateQuest",Stage=1,MinLevel=30,MaxLevel=39,Target="Pirate",Count=8,SpawnLocation=Vector3.new(-1214.9,5.1,3910.1)},
-	{Name="PirateQuest",Stage=2,MinLevel=40,MaxLevel=59,Target="Brute",Count=8,SpawnLocation=Vector3.new(-1098.0,15.2,4317.9)},
+	{Name="BuggyQuest1",Stage=1,MinLevel=30,MaxLevel=39,Target="Pirate",Count=8,SpawnLocation=Vector3.new(-1214.9,5.1,3910.1)},
+	{Name="BuggyQuest1",Stage=2,MinLevel=40,MaxLevel=59,Target="Brute",Count=8,SpawnLocation=Vector3.new(-1098.0,15.2,4317.9)},
 	{Name="DesertQuest",Stage=1,MinLevel=60,MaxLevel=74,Target="Desert Bandit",Count=8,SpawnLocation=Vector3.new(920.2,6.8,4485.6)},
 	{Name="DesertQuest",Stage=2,MinLevel=75,MaxLevel=89,Target="Desert Officer",Count=6,SpawnLocation=Vector3.new(1609.4,2.0,4349.6)},
 	{Name="SnowQuest",Stage=1,MinLevel=90,MaxLevel=100,Target="Snow Bandit",Count=7,SpawnLocation=Vector3.new(1271.5,87.7,-1365.3)},
 	{Name="SnowQuest",Stage=2,MinLevel=100,MaxLevel=119,Target="Snowman",Count=8,SpawnLocation=Vector3.new(1190.2,106.2,-1441.8)},
-	{Name="MarineQuest",Stage=1,MinLevel=120,MaxLevel=149,Target="Chief Petty Officer",Count=8,SpawnLocation=Vector3.new(-4651.6,21.0,4463.8)},
-	{Name="SkyQuest",Stage=1,MinLevel=150,MaxLevel=174,Target="Sky Bandit",Count=7,SpawnLocation=Vector3.new(-4996.3,278.5,-2843.2)},
-	{Name="SkyQuest",Stage=2,MinLevel=175,MaxLevel=189,Target="Dark Master",Count=8,SpawnLocation=Vector3.new(-5225.9,389.0,-2284.3)},
+	{Name="MarineQuest2",Stage=1,MinLevel=120,MaxLevel=149,Target="Chief Petty Officer",Count=8,SpawnLocation=Vector3.new(-4651.6,21.0,4463.8)},
+	{Name="SkyQuest",Stage=1,MinLevel=150,MaxLevel=174,Target="Sky Bandit",Count=7,SpawnLocation=Vector3.new(-5112.45,278.5,-978.48)},
+	{Name="SkyQuest",Stage=2,MinLevel=175,MaxLevel=189,Target="Dark Master",Count=8,SpawnLocation=Vector3.new(-5225.9,389.0,-382.27)},
 	{Name="PrisonerQuest",Stage=1,MinLevel=190,MaxLevel=209,Target="Prisoner",Count=8,SpawnLocation=Vector3.new(5320.4,2.0,403.0)},
 	{Name="PrisonerQuest",Stage=2,MinLevel=210,MaxLevel=249,Target="Dangerous Prisoner",Count=8,SpawnLocation=Vector3.new(5619.6,2.0,683.6)},
 	{Name="ColosseumQuest",Stage=1,MinLevel=250,MaxLevel=274,Target="Toga Warrior",Count=7,SpawnLocation=Vector3.new(-1829.4,7.7,-2761.9)},
-	{Name="ColosseumQuest",Stage=2,MinLevel=275,MaxLevel=299,Target="Gladiator",Count=8,SpawnLocation=Vector3.new(-1358.7,7.8,-3210.9)},
+	{Name="ColosseumQuest",Stage=2,MinLevel=275,MaxLevel=299,Target="Gladiator",Count=8,SpawnLocation=Vector3.new(-1179.03, 55.32, -3074.39)},
 	{Name="MagmaQuest",Stage=1,MinLevel=300,MaxLevel=324,Target="Military Soldier",Count=7,SpawnLocation=Vector3.new(-5318.0,9.3,8614.6)},
 	{Name="MagmaQuest",Stage=2,MinLevel=325,MaxLevel=374,Target="Military Spy",Count=8,SpawnLocation=Vector3.new(-5852.9,77.6,8821.4)},
 	{Name="FishmanQuest",Stage=1,MinLevel=375,MaxLevel=399,Target="Fishman Warrior",Count=8,SpawnLocation=Vector3.new(60886.9,18.9,1590.9)},
@@ -1085,16 +1093,25 @@ local function attackTarget(target)
 	end)
 end
 
-local function sendSkillKey(keyName)
-	if State.inputMethod == "Keypress" and keypress and keyrelease and VK_CODES[keyName] then
-		keypress(VK_CODES[keyName]) task.wait(0.18) keyrelease(VK_CODES[keyName]) return
+local function sendSkillKey(keyName, tool, targetRoot)
+	-- Скиллы отправляются игровыми сетевыми вызовами, без эмуляции Z/X/C/V/F.
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (char and hum and keyName and table.find(SKILL_ORDER, keyName)) then return false end
+
+	local fruitRemote = tool and tool:FindFirstChild("RemoteEvent", true)
+	if fruitRemote and fruitRemote:IsA("RemoteEvent") then
+		pcall(function() fruitRemote:FireServer(true, keyName) end)
 	end
-	local kc = Enum.KeyCode[keyName]
-	if kc then
-		VirtualInputManager:SendKeyEvent(true, kc, false, game)
-		task.wait(0.18)
-		VirtualInputManager:SendKeyEvent(false, kc, false, game)
-	end
+
+	local root = char:FindFirstChild("HumanoidRootPart")
+	local aimPosition = (targetRoot and targetRoot.Position) or (root and root.Position)
+	if not aimPosition then return false end
+
+	local ok, result = pcall(function()
+		return hum:InvokeServer(keyName, aimPosition)
+	end)
+	return ok, result
 end
 
 local function sendMouseClick()
@@ -1127,7 +1144,7 @@ local function useNextSelectedSkill(tool, targetRoot)
 	State.lastSkillCast = tick()
 	State.isPressingSkill = true
 	if targetRoot then enableShiftLockAndAim(targetRoot, true) end
-	task.spawn(function() pcall(sendSkillKey, keyName) State.isPressingSkill = false end)
+	task.spawn(function() pcall(sendSkillKey, keyName, tool, targetRoot) State.isPressingSkill = false end)
 end
 
 local function attackWithGun(gunTool, target, useSkillsToo, suppressAimWithoutSkills)
@@ -2632,6 +2649,7 @@ local FISHING_CFG = {
 local FishState = {
 	isHolding = false, isCasting = false, isWaitingBite = false, isHooking = false, waitingPostCatch = false,
 	activeCastX = nil, activeCastY = nil, savedCameraType = nil,
+	savedAutoRotate = nil, facingTarget = nil,
 	castStartTime = 0, postCatchTime = 0, lastBiteClick = 0, conns = {}, charHooked = nil
 }
 
@@ -2702,9 +2720,86 @@ local function ensureFishingRodEquipped()
 	return rod
 end
 
+-- Автоматическое получение Basic Bait: сначала LoadItem, затем Check/Craft.
+local FISH_BAIT_NAME = "Basic Bait"
+local function getFishingRemoteFunction(remoteName)
+	local modules = ReplicatedStorage:FindFirstChild("Modules")
+	local net = modules and modules:FindFirstChild("Net")
+	return net and net:FindFirstChild(remoteName)
+end
+
+local function loadBasicBait()
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local commF = remotes and remotes:FindFirstChild("CommF_")
+	if not (commF and commF:IsA("RemoteFunction")) then return false end
+	local ok, result = pcall(function()
+		return commF:InvokeServer("LoadItem", FISH_BAIT_NAME, {"Usables"})
+	end)
+	return ok and result ~= false
+end
+
+local function ensureFishBait()
+	if loadBasicBait() then return true end
+	setFishStatus("Создание Basic Bait...")
+	local craft = getFishingRemoteFunction("RF/Craft")
+	if not (craft and craft:IsA("RemoteFunction")) then
+		setFishStatus("Не найден RF/Craft")
+		return false
+	end
+	local checked, checkResult = pcall(function()
+		return craft:InvokeServer("Check", FISH_BAIT_NAME)
+	end)
+	if not checked or checkResult == false then
+		setFishStatus("Не хватает ресурсов для Basic Bait")
+		return false
+	end
+	local craftData = getFishingRemoteFunction("RF/GetCraftPlayerData")
+	if craftData and craftData:IsA("RemoteFunction") then
+		pcall(function() craftData:InvokeServer() end)
+	end
+	local crafted, result = pcall(function()
+		return craft:InvokeServer("Craft", FISH_BAIT_NAME, 1, {})
+	end)
+	if not crafted or result == false then
+		setFishStatus("Не удалось создать Basic Bait")
+		return false
+	end
+	task.wait(0.25)
+	local jobs = getFishingRemoteFunction("RF/JobsRemoteFunction")
+	if jobs and jobs:IsA("RemoteFunction") then
+		pcall(function() jobs:InvokeServer("FishingNPC", "Bait", "Check", "Fisherman") end)
+	end
+	task.wait(0.2)
+	local equipped = loadBasicBait()
+	if not equipped then setFishStatus("Basic Bait создана, но не экипировалась") end
+	return equipped
+end
+
+local function faceFishCharacterTo(targetPosition)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (root and hum and targetPosition) then return false end
+	if FishState.savedAutoRotate == nil then FishState.savedAutoRotate = hum.AutoRotate end
+	hum.AutoRotate = false
+	local target = Vector3.new(targetPosition.X, root.Position.Y, targetPosition.Z)
+	if (target - root.Position).Magnitude < 0.1 then return false end
+	root.CFrame = CFrame.lookAt(root.Position, target)
+	FishState.facingTarget = targetPosition
+	return true
+end
+
+local function enforceFishFacing()
+	if FishState.facingTarget then faceFishCharacterTo(FishState.facingTarget) end
+end
+
 local function restoreFishCamera()
 	local cam = Workspace.CurrentCamera
 	if cam and FishState.savedCameraType then cam.CameraType = FishState.savedCameraType FishState.savedCameraType = nil end
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and FishState.savedAutoRotate ~= nil then hum.AutoRotate = FishState.savedAutoRotate end
+	FishState.savedAutoRotate, FishState.facingTarget = nil, nil
 end
 
 local function setFishHold(hold)
@@ -2790,47 +2885,55 @@ local function findNearestWaterAndTurn()
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { char }
+	params.FilterDescendantsInstances = {char}
 	params.IgnoreWater = false
 
-	local look = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
-	look = (look.Magnitude < 0.01) and Vector3.new(0, 0, -1) or look.Unit
-
-	local waterPos = nil
-	for _, dist in ipairs({10, 15, 22, 30, 40, 52, 68, 85}) do
-		for _, angleDeg in ipairs({0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180}) do
-			local dir = (CFrame.Angles(0, math.rad(angleDeg), 0) * look)
-			local downHit = Workspace:Raycast(hrp.Position + dir * dist + Vector3.new(0, 6, 0), Vector3.new(0, -140, 0), params)
-			if isWaterHit(downHit, hrp.Position.Y) then
-				local chestPos = hrp.Position + Vector3.new(0, 2, 0)
-				local lineHit = Workspace:Raycast(chestPos, downHit.Position - chestPos, params)
-				if not lineHit or isWaterHit(lineHit, hrp.Position.Y) then waterPos = downHit.Position break end
+	local origin = hrp.Position
+	local waterPosition, bestDistance = nil, math.huge
+	for _, radius in ipairs({8, 12, 16, 22, 30, 40, 52, 68, 85, 105}) do
+		for angle = 0, 348, 12 do
+			local radians = math.rad(angle)
+			local direction = Vector3.new(math.cos(radians), 0, math.sin(radians))
+			local sample = origin + direction * radius
+			local hit = Workspace:Raycast(sample + Vector3.new(0, 12, 0), Vector3.new(0, -180, 0), params)
+			if isWaterHit(hit, origin.Y) then
+				local distance = (hit.Position - origin).Magnitude
+				if distance < bestDistance then
+					local chest = origin + Vector3.new(0, 2, 0)
+					local obstruction = Workspace:Raycast(chest, hit.Position - chest, params)
+					if not obstruction or isWaterHit(obstruction, origin.Y) then
+						bestDistance, waterPosition = distance, hit.Position
+					end
+				end
 			end
 		end
-		if waterPos then break end
+		if waterPosition then break end
 	end
+	if not waterPosition then return nil end
 
-	if not waterPos then return nil end
+	local flatTarget = Vector3.new(waterPosition.X, hrp.Position.Y, waterPosition.Z)
+	local flatDirection = flatTarget - hrp.Position
+	if flatDirection.Magnitude < 0.5 then return nil end
+	if FISHING_CFG.AUTO_TURN_TO_WATER then faceFishCharacterTo(waterPosition) end
 
-	local vp = camera.ViewportSize
-	local flatTarget = Vector3.new(waterPos.X, hrp.Position.Y, waterPos.Z)
-	if FISHING_CFG.AUTO_TURN_TO_WATER and (flatTarget - hrp.Position).Magnitude > 0.5 then
-		hrp.CFrame = CFrame.lookAt(hrp.Position, flatTarget)
-	end
+	if not FishState.savedCameraType then FishState.savedCameraType = camera.CameraType end
+	camera.CameraType = Enum.CameraType.Scriptable
+	local camDistance = math.clamp((camera.CFrame.Position - hrp.Position).Magnitude, 14, 24)
+	local cameraPosition = hrp.Position - flatDirection.Unit * camDistance + Vector3.new(0, 9, 0)
+	camera.CFrame = CFrame.lookAt(cameraPosition, waterPosition + Vector3.new(0, 1.5, 0))
+	RunService.RenderStepped:Wait()
+	if FISHING_CFG.AUTO_TURN_TO_WATER then enforceFishFacing() end
 
-	local screenPos, onScreen = camera:WorldToViewportPoint(waterPos)
-	if FISHING_CFG.AUTO_TURN_TO_WATER and (not onScreen or screenPos.X < 30 or screenPos.X > vp.X - 300 or screenPos.Y < 70 or screenPos.Y > vp.Y - 30) then
-		if not FishState.savedCameraType then FishState.savedCameraType = camera.CameraType end
-		camera.CameraType = Enum.CameraType.Scriptable
-		local camDist = math.clamp((camera.CFrame.Position - hrp.Position).Magnitude, 12, 24)
-		camera.CFrame = CFrame.lookAt(hrp.Position - (flatTarget - hrp.Position).Unit * camDist + Vector3.new(0, 10, 0), waterPos)
-		task.wait(0.03)
-		screenPos, onScreen = camera:WorldToViewportPoint(waterPos)
-	end
-
-	if onScreen then return math.clamp(screenPos.X, 30, vp.X - 300), math.clamp(screenPos.Y, 70, vp.Y - 30) end
-	restoreFishCamera()
-	return nil
+	camera = Workspace.CurrentCamera
+	if not camera then restoreFishCamera() return nil end
+	local viewport = camera.ViewportSize
+	local screenPosition, onScreen = camera:WorldToViewportPoint(waterPosition)
+	if not onScreen or screenPosition.Z <= 0 then restoreFishCamera() return nil end
+	local minX = math.min(30, viewport.X * 0.1)
+	local maxX = math.max(minX + 1, viewport.X - 30)
+	local minY = math.min(70, viewport.Y * 0.15)
+	local maxY = math.max(minY + 1, viewport.Y - 30)
+	return math.clamp(screenPosition.X, minX, maxX), math.clamp(screenPosition.Y, minY, maxY)
 end
 
 local function hookFishCharacter(char, myId)
@@ -2899,7 +3002,7 @@ local function startFishFarm()
 				end
 				FishState.waitingPostCatch = false
 
-				if ensureFishingRodEquipped() then
+				if ensureFishBait() and ensureFishingRodEquipped() then
 					local wx, wy = findNearestWaterAndTurn()
 					if wx and wy then
 						FishState.isCasting = true
@@ -2913,6 +3016,7 @@ local function startFishFarm()
 
 						local startHold, sawMeter = os.clock(), false
 						while aliveRun() and isMyCharAlive() and (os.clock() - startHold < FISHING_CFG.CAST_TIMEOUT) do
+							if FISHING_CFG.AUTO_TURN_TO_WATER then enforceFishFacing() end
 							if getReelingUI() then break end
 							local castMeter, fill = getCastFillFrame()
 							if castMeter and castMeter.Enabled and fill then
@@ -2946,7 +3050,9 @@ local function startFishFarm()
 						task.wait(0.8)
 					end
 				else
-					setFishStatus(T("fishNoRod"))
+					if not findFishingRod() then
+						setFishStatus(T("fishNoRod"))
+					end
 					task.wait(1)
 				end
 			else
@@ -3197,7 +3303,7 @@ local function enterPvpDefense(attackerPlayer)
 			if isSkillOnCooldown(sword, nextKey) and not isSkillOnCooldown(sword, PvpState.lastSkillKey) then nextKey = PvpState.lastSkillKey end
 			PvpState.lastSkillKey = nextKey
 			State.lastSkillCast = tick() State.isPressingSkill = true
-			task.spawn(function() pcall(sendSkillKey, nextKey) State.isPressingSkill = false end)
+			task.spawn(function() pcall(sendSkillKey, nextKey, sword, attRoot) State.isPressingSkill = false end)
 		end
 	end)
 end
@@ -3681,25 +3787,27 @@ local function rebuildGUI(initialTab)
 		qSw.Position = UDim2.new(0,7.5,0,y)
 		y += 52.5
 
-		local rBtn, rUpd = createDropdownToggleRow(
-			cc, T("autoRaidToggle"), State.selectedRaidTheme or T("selectRaidBtn"), State.isAutoRaiding, y,
-			createRaidWindow,
-			function(en, setVis)
-				if en then
-					if not State.selectedRaidTheme then
-						showNotification(T("notifError"), T("noRaidSelected"))
-						setVis(false)
+		if getCurrentSea() >= 2 then
+			local rBtn, rUpd = createDropdownToggleRow(
+				cc, T("autoRaidToggle"), State.selectedRaidTheme or T("selectRaidBtn"), State.isAutoRaiding, y,
+				createRaidWindow,
+				function(en, setVis)
+					if en then
+						if not State.selectedRaidTheme then
+							showNotification(T("notifError"), T("noRaidSelected"))
+							setVis(false)
+						else
+							startAutoRaid()
+						end
 					else
-						startAutoRaid()
+						stopAutoRaid()
 					end
-				else
-					stopAutoRaid()
 				end
-			end
-		)
-		UIRefs.raidBtn = rBtn
-		UIRefs.toggleUpdaters.autoRaid = rUpd
-		y += 52.5
+			)
+			UIRefs.raidBtn = rBtn
+			UIRefs.toggleUpdaters.autoRaid = rUpd
+			y += 52.5
+		end
 
 		UIRefs.materialBtn = createDropdownToggleRow(
 			cc, T("materialFarmToggle"), State.selectedMaterialType or T("selectMaterialBtn"), State.isMaterialFarming, y,
@@ -3719,23 +3827,25 @@ local function rebuildGUI(initialTab)
 		)
 		y += 52.5
 
-		local bSw, bUpd = createToggleSwitch(cc, T("bonesFarmToggle"), State.isBonesFarming, function(en)
-			if en then startBonesFarm() else stopBonesFarm() end
-		end)
-		bSw.Position = UDim2.new(0,7.5,0,y)
-		UIRefs.toggleUpdaters.bonesFarm = bUpd
-		y += 52.5
+		if getCurrentSea() == 3 then
+			local bSw, bUpd = createToggleSwitch(cc, T("bonesFarmToggle"), State.isBonesFarming, function(en)
+				if en then startBonesFarm() else stopBonesFarm() end
+			end)
+			bSw.Position = UDim2.new(0,7.5,0,y)
+			UIRefs.toggleUpdaters.bonesFarm = bUpd
+			y += 52.5
 
-		local cLbl, cUpd = createStatusToggleRow(
-			cc, T("cakeFarmToggle"), State.cakeStatusText or T("cakeUnknown"), State.isCakeFarming, y,
-			function(en)
-				if en then startCakeFarm() else stopCakeFarm() end
-			end
-		)
-		UIRefs.cakeStatusLbl = cLbl
-		UIRefs.toggleUpdaters.cakeFarm = cUpd
-		if not State.isCakeFarming then task.spawn(refreshCakeCountOnce) end
-		y += 52.5
+			local cLbl, cUpd = createStatusToggleRow(
+				cc, T("cakeFarmToggle"), State.cakeStatusText or T("cakeUnknown"), State.isCakeFarming, y,
+				function(en)
+					if en then startCakeFarm() else stopCakeFarm() end
+				end
+			)
+			UIRefs.cakeStatusLbl = cLbl
+			UIRefs.toggleUpdaters.cakeFarm = cUpd
+			if not State.isCakeFarming then task.spawn(refreshCakeCountOnce) end
+			y += 52.5
+		end
 
 		local fLbl, fUpd = createStatusToggleRow(
 			cc, T("fishFarmToggle"), State.fishStatusText or T("fishWait"), State.isFishing, y,
@@ -3766,6 +3876,11 @@ local function rebuildGUI(initialTab)
 	local function showLocations()
 		clr()
 		mk("TextLabel", {Text=T("selectLocation"), Size=UDim2.new(1,0,0,37.5), BackgroundTransparency=1, TextColor3=Color3.fromRGB(200,200,255), Font=Enum.Font.GothamBold, TextSize=21}, cc)
+		if getCurrentSea() ~= 3 then
+			mk("TextLabel", {Text=T("noLocations"), Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,48), BackgroundTransparency=1, TextColor3=Color3.fromRGB(220,220,230), Font=Enum.Font.GothamSemibold, TextSize=20}, cc)
+			cc.CanvasSize = UDim2.new(0,0,0,105)
+			return
+		end
 		local subBtn = mk("TextButton", {Text=T("submergeBtn"), Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,45), BackgroundColor3=Color3.fromRGB(45,110,165), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21}, cc)
 		mk("UICorner", {CornerRadius=UDim.new(0,9)}, subBtn)
 		UIRefs.subBtn = subBtn
@@ -3812,6 +3927,63 @@ local function rebuildGUI(initialTab)
 	end
 
 
+-- Автокрутка фруктов у Zioles (Blox Fruit Gacha).
+local function purchaseRandomFruit()
+	local modules = ReplicatedStorage:FindFirstChild("Modules")
+	local net = modules and modules:FindFirstChild("Net")
+	local rfFolder = net and net:FindFirstChild("RF")
+	local reFolder = net and net:FindFirstChild("RE")
+	local gachaRF = rfFolder and rfFolder:FindFirstChild("GachaNetworkRF")
+	local windowRE = reFolder and reFolder:FindFirstChild("GachaWindowRE")
+	if not (gachaRF and gachaRF:IsA("RemoteFunction") and windowRE and windowRE:IsA("RemoteEvent")) then
+		return false, "Gacha remotes not found"
+	end
+	local function invoke(data)
+		return pcall(function() return gachaRF:InvokeServer(data) end)
+	end
+	local okCheck, checkResult = invoke({BoxName="ZiolesGacha", Context="Check", SpokeNPC="Blox Fruit Gacha"})
+	if not okCheck or checkResult == false then return false, checkResult end
+	local okData, dataResult = invoke({Context="getGachaFromBoxName", BoxName="ZiolesGacha"})
+	if not okData then return false, dataResult end
+
+	windowRE:FireServer(true)
+	task.wait(0.1)
+	local okPre, preResult = invoke({Context="Check", BoxName="ZiolesGacha"})
+	if not okPre or preResult == false then
+		windowRE:FireServer(false)
+		return false, preResult
+	end
+	task.wait(0.2)
+	local okBuy, buyResult = invoke({Context="Purchase", BoxName="ZiolesGacha"})
+	task.wait(0.1)
+	windowRE:FireServer(false)
+	return okBuy and buyResult ~= false, buyResult
+end
+
+local function startFruitRolling()
+	if State.isFruitRolling then return end
+	SessionIds.fruitRoll += 1
+	local myId = SessionIds.fruitRoll
+	State.isFruitRolling = true
+	showNotification(T("notifSystem"), T("fruitRollToggle"))
+	task.spawn(function()
+		while State.isFruitRolling and SessionIds.fruitRoll == myId do
+			local ok, result = purchaseRandomFruit()
+			if not ok then
+				warn("[Pidromania Gacha] Purchase failed:", result)
+				task.wait(3)
+			else
+				task.wait(1.5)
+			end
+		end
+	end)
+end
+
+local function stopFruitRolling()
+	SessionIds.fruitRoll += 1
+	State.isFruitRolling = false
+end
+
 	local function showShop()
 		clr()
 		local y = 0
@@ -3825,15 +3997,23 @@ local function rebuildGUI(initialTab)
 		}, cc)
 		y += 45
 
-		local rollSw = createToggleSwitch(cc, T("bonesRollToggle"), State.isBonesRolling, function(enabled)
-			if enabled then
-				startBonesRolling()
-			else
-				stopBonesRolling()
-			end
+		local fruitRollSw = createToggleSwitch(cc, T("fruitRollToggle"), State.isFruitRolling, function(enabled)
+			if enabled then startFruitRolling() else stopFruitRolling() end
 		end)
-		rollSw.Position = UDim2.new(0,7.5,0,y)
+		fruitRollSw.Position = UDim2.new(0,7.5,0,y)
 		y += 55
+
+		if getCurrentSea() == 3 then
+			local rollSw = createToggleSwitch(cc, T("bonesRollToggle"), State.isBonesRolling, function(enabled)
+				if enabled then
+					startBonesRolling()
+				else
+					stopBonesRolling()
+				end
+			end)
+			rollSw.Position = UDim2.new(0,7.5,0,y)
+			y += 55
+		end
 
 		local giftSw = createToggleSwitch(cc, T("christmasGiftFarmToggle"), State.isChristmasGiftFarming, function(enabled)
 			if enabled then
