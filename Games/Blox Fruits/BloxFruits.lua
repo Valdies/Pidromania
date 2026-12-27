@@ -669,7 +669,7 @@ local function flyToSync(targetPos, checkFn, yOffset)
 	if not startRoot then updateNoclipState() return false end
 	local startPosition = startRoot.Position
 	local useCruiseAltitude = Vector2.new(goal.X - startPosition.X, goal.Z - startPosition.Z).Magnitude > 250
-	local cruiseY = math.max(startPosition.Y + 30, goal.Y + 30)
+	local cruiseY = math.max(startPosition.Y, goal.Y, 1000)
 
 	local function stillAllowed()
 		return not checkFn or checkFn()
@@ -695,9 +695,9 @@ local function flyToSync(targetPos, checkFn, yOffset)
 		-- Короткие перемещения (например, подлёт к мобу) не меняем.
 		local waypoint
 
-		if useCruiseAltitude and horizontalDistance > 1000 and current.Y < cruiseY - 2 then
+		if useCruiseAltitude and horizontalDistance > 100 and current.Y < cruiseY - 2 then
 			waypoint = Vector3.new(current.X, cruiseY, current.Z)
-		elseif useCruiseAltitude and horizontalDistance > 1000 then
+		elseif useCruiseAltitude and horizontalDistance > 100 then
 			waypoint = Vector3.new(goal.X, cruiseY, goal.Z)
 		else
 			waypoint = goal
@@ -1590,6 +1590,9 @@ local function startQuestFarm()
 	resetMousePauseOnStart()
 	showNotification(T("notifSystem"), T("notifQuestStart"))
 	task.spawn(function()
+		local fishmanTravelActive = false
+		local fishmanApproach = Vector3.new(4051.26, -4.01, -1818.87)
+		local fishmanEntrance = Vector3.new(61163.85, 11.68, 1819.78)
 		while aliveRun() do
 			local alive = isMyCharAlive()
 			if not alive then State.currentHoverMob = nil task.wait(0.2) continue end
@@ -1599,6 +1602,42 @@ local function startQuestFarm()
 			local q = nil
 			for _, x in ipairs(QUESTList) do if lvl >= x.MinLevel and lvl <= x.MaxLevel then q = x break end end
 			if not q then showNotification(T("notifQuest"), T("notifNoQuest") .. tostring(lvl)) task.wait(2) continue end
+
+			-- Fishman Island is reached through the entrance near the starting area.
+			if q.Name == "FishmanQuest" then
+				local fishmanHrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if not fishmanHrp or fishmanHrp.Position.X < 50000 then
+					if not flyToSync(fishmanApproach, aliveRun) then
+						if not aliveRun() then break end
+						task.wait(0.5)
+						continue
+					end
+					if not aliveRun() then break end
+					pcall(function()
+						ReplicatedStorage.Remotes.CommF_:InvokeServer("requestEntrance", fishmanEntrance)
+					end)
+					local entranceDeadline = tick() + 8
+					repeat
+						task.wait(0.2)
+						fishmanHrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					until not aliveRun() or (fishmanHrp and fishmanHrp.Position.X > 50000) or tick() >= entranceDeadline
+					if not aliveRun() then break end
+					if not fishmanHrp or fishmanHrp.Position.X < 50000 then
+						showNotification(T("notifQuest"), "Не удалось попасть на остров Рыболюдей")
+						task.wait(1)
+						continue
+					end
+				end
+				fishmanTravelActive = true
+			elseif fishmanTravelActive then
+				-- Return to the normal world after both Fishman level ranges are complete.
+				fishmanTravelActive = false
+				local resetHumanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+				if resetHumanoid then resetHumanoid.Health = 0 end
+				local respawnDeadline = tick() + 12
+				repeat task.wait(0.2) until not aliveRun() or (player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character:FindFirstChildOfClass("Humanoid") and player.Character:FindFirstChildOfClass("Humanoid").Health > 0) or tick() >= respawnDeadline
+				if not aliveRun() then break end
+			end
 
 			State.currentQuestTarget = q.Target
 			State.currentHoverMob = nil
