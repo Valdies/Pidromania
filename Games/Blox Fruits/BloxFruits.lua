@@ -423,7 +423,7 @@ local QUESTList = {
 	{Name="PrisonerQuest",Stage=1,MinLevel=190,MaxLevel=209,Target="Prisoner",Count=8,SpawnLocation=Vector3.new(5320.4,2.0,403.0)},
 	{Name="PrisonerQuest",Stage=2,MinLevel=210,MaxLevel=249,Target="Dangerous Prisoner",Count=8,SpawnLocation=Vector3.new(5619.6,2.0,683.6)},
 	{Name="ColosseumQuest",Stage=1,MinLevel=250,MaxLevel=274,Target="Toga Warrior",Count=7,SpawnLocation=Vector3.new(-1829.4,7.7,-2761.9)},
-	{Name="ColosseumQuest",Stage=2,MinLevel=275,MaxLevel=299,Target="Gladiator",Count=8,SpawnLocation=Vector3.new(-1179.03, 55.32, -3074.39)},
+	{Name="ColosseumQuest",Stage=2,MinLevel=275,MaxLevel=299,Target="Gladiator",Count=8,SpawnLocation=Vector3.new(-1358.7,7.8,-3210.9)},
 	{Name="MagmaQuest",Stage=1,MinLevel=300,MaxLevel=324,Target="Military Soldier",Count=7,SpawnLocation=Vector3.new(-5318.0,9.3,8614.6)},
 	{Name="MagmaQuest",Stage=2,MinLevel=325,MaxLevel=374,Target="Military Spy",Count=8,SpawnLocation=Vector3.new(-5852.9,77.6,8821.4)},
 	{Name="FishmanQuest",Stage=1,MinLevel=375,MaxLevel=399,Target="Fishman Warrior",Count=8,SpawnLocation=Vector3.new(60886.9,18.9,1590.9)},
@@ -663,24 +663,70 @@ local function flyToSync(targetPos, checkFn, yOffset)
 	local goal = Vector3.new(targetPos.X, targetPos.Y + (yOffset or 25), targetPos.Z)
 	task.spawn(function() pcall(function() player:RequestStreamAroundAsync(targetPos) end) end)
 	setNoclip(true)
-	while checkFn() do
+
+	local startCharacter = player.Character
+	local startRoot = startCharacter and startCharacter:FindFirstChild("HumanoidRootPart")
+	if not startRoot then updateNoclipState() return false end
+	local startPosition = startRoot.Position
+	local useCruiseAltitude = Vector2.new(goal.X - startPosition.X, goal.Z - startPosition.Z).Magnitude > 250
+	local cruiseY = math.max(startPosition.Y, goal.Y, 1000)
+
+	local function stillAllowed()
+		return not checkFn or checkFn()
+	end
+
+	while stillAllowed() do
 		local c = player.Character
 		local hrp = c and c:FindFirstChild("HumanoidRootPart")
 		local hum = c and c:FindFirstChildOfClass("Humanoid")
-		if not (hrp and hum and hum.Health > 0) then updateNoclipState() task.wait(0.2) return false end
+		if not (hrp and hum and hum.Health > 0) then
+			updateNoclipState()
+			task.wait(0.2)
+			return false
+		end
+
 		clearKnockbackState(c)
-		local dt = RunService.Heartbeat:Wait()
-		local delta = goal - hrp.Position
+
+		local current = hrp.Position
+		local horizontalDistance = Vector2.new(goal.X - current.X, goal.Z - current.Z).Magnitude
+
+		-- На дальних перелётах сначала набираем безопасную высоту,
+		-- затем летим горизонтально над водой и только возле цели снижаемся.
+		-- Короткие перемещения (например, подлёт к мобу) не меняем.
+		local waypoint
+
+		if useCruiseAltitude and horizontalDistance > 100 and current.Y < cruiseY - 2 then
+			waypoint = Vector3.new(current.X, cruiseY, current.Z)
+		elseif useCruiseAltitude and horizontalDistance > 100 then
+			waypoint = Vector3.new(goal.X, cruiseY, goal.Z)
+		else
+			waypoint = goal
+		end
+
+		local delta = waypoint - current
 		local dist = delta.Magnitude
-		if dist <= 15 then
+		local dt = RunService.Heartbeat:Wait()
+
+		if dist <= math.max(1, MAX_FLIGHT_SPEED * dt) then
+			hrp.CFrame = CFrame.new(waypoint)
+		elseif dist > 0.001 then
+			local nextPosition = current + delta.Unit * (MAX_FLIGHT_SPEED * dt)
+			hrp.CFrame = CFrame.new(nextPosition)
+		end
+
+		-- Не даём физике постепенно стягивать персонажа вниз между кадрами.
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		hrp.AssemblyAngularVelocity = Vector3.zero
+
+		if (goal - hrp.Position).Magnitude <= 15 then
 			hrp.CFrame = CFrame.new(goal)
 			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
 			updateNoclipState()
 			return true
 		end
-		hrp.CFrame = CFrame.new(hrp.Position + delta.Unit * math.min(dist, MAX_FLIGHT_SPEED * dt))
-		hrp.AssemblyLinearVelocity = Vector3.zero
 	end
+
 	updateNoclipState()
 	return false
 end
