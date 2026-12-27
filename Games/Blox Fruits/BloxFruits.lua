@@ -428,8 +428,8 @@ local QUESTList = {
 	{Name="MagmaQuest",Stage=2,MinLevel=325,MaxLevel=374,Target="Military Spy",Count=8,SpawnLocation=Vector3.new(-5852.9,77.6,8821.4)},
 	{Name="FishmanQuest",Stage=1,MinLevel=375,MaxLevel=399,Target="Fishman Warrior",Count=8,SpawnLocation=Vector3.new(60886.9,18.9,1590.9)},
 	{Name="FishmanQuest",Stage=2,MinLevel=400,MaxLevel=449,Target="Fishman Commando",Count=7,SpawnLocation=Vector3.new(61924.1,18.9,1480.8)},
-	{Name="SkyExp1Quest",Stage=1,MinLevel=450,MaxLevel=474,Target="God's Guard",Count=7,SpawnLocation=Vector3.new(-4729.7,845.7,-1915.7)},
-	{Name="SkyExp1Quest",Stage=2,MinLevel=475,MaxLevel=524,Target="Shanda",Count=9,SpawnLocation=Vector3.new(-7691.4,5545.9,-513.9)},
+	{Name="SkyExp1Quest",Stage=1,MinLevel=450,MaxLevel=474,Target="God's Guard",Count=7,SpawnLocation=Vector3.new(-4287.15, 1105.02, -416.29)},
+	{Name="SkyExp1Quest",Stage=2,MinLevel=475,MaxLevel=524,Target="Shanda",Count=9,SpawnLocation=Vector3.new(-5962.79, 5485.57, 1814.57)},
 	{Name="SkyExp2Quest",Stage=1,MinLevel=525,MaxLevel=549,Target="Royal Squad",Count=8,SpawnLocation=Vector3.new(-7616.7,5607.3,-1467.8)},
 	{Name="SkyExp2Quest",Stage=2,MinLevel=550,MaxLevel=624,Target="Royal Soldier",Count=8,SpawnLocation=Vector3.new(-7851.8,5607.3,-1728.9)},
 	{Name="FountainQuest",Stage=1,MinLevel=625,MaxLevel=649,Target="Galley Pirate",Count=8,SpawnLocation=Vector3.new(5698.5,38.9,3964.0)},
@@ -1602,6 +1602,115 @@ local function startQuestFarm()
 			local q = nil
 			for _, x in ipairs(QUESTList) do if lvl >= x.MinLevel and lvl <= x.MaxLevel then q = x break end end
 			if not q then showNotification(T("notifQuest"), T("notifNoQuest") .. tostring(lvl)) task.wait(2) continue end
+
+			-- If we are physically in Submerged Island but the selected quest is elsewhere,
+			-- force a full character reset before doing anything with that quest.
+			local currentChar = player.Character
+			local submergedHrp = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
+			local currentPos = submergedHrp and submergedHrp.Position
+			-- Submerged Island uses the 61k X-coordinate region; altitude is not reliable.
+			-- Anchor taken from the player's confirmed in-world position: 61163.67, 1819.42.
+			local function isSubmergedPosition(pos)
+				if not pos then return false end
+				local dx = pos.X - 61163.67
+				local dz = pos.Z - 1819.42
+				return (dx * dx + dz * dz) <= (6000 * 6000)
+			end
+			local isInSubmergedWorld = isSubmergedPosition(currentPos)
+			local isSubmergedQuest = string.sub(q.Name or "", 1, 14) == "SubmergedQuest"
+			local questNeedsOtherIsland = not isSubmergedQuest
+			if isInSubmergedWorld and questNeedsOtherIsland then
+				State.currentHoverMob = nil
+				local exitHumanoid = currentChar and currentChar:FindFirstChildOfClass("Humanoid")
+				if exitHumanoid then
+					pcall(function() exitHumanoid:ChangeState(Enum.HumanoidStateType.Dead) end)
+					pcall(function() exitHumanoid.Health = 0 end)
+				end
+				pcall(function() currentChar:BreakJoints() end)
+				local exitDeadline = tick() + 20
+				local surfaced = false
+				repeat
+					task.wait(0.2)
+					if not aliveRun() then break end
+					local newChar = player.Character
+					local newHrp = newChar and newChar:FindFirstChild("HumanoidRootPart")
+					local newHum = newChar and newChar:FindFirstChildOfClass("Humanoid")
+					if newChar ~= currentChar and newHrp and newHum and newHum.Health > 0 then
+						local stillSubmerged = isSubmergedPosition(newHrp.Position)
+						if not stillSubmerged then surfaced = true end
+					end
+				until surfaced or not aliveRun() or tick() >= exitDeadline
+				if not aliveRun() then break end
+				if not surfaced then
+					showNotification(T("notifQuest"), "Ожидаю респавн на поверхности после выхода из Submerged Island")
+					task.wait(1)
+					continue
+				end
+				continue
+			end
+
+			-- SkyExp1 Stage 2 находится на верхнем небесном острове.
+			-- Если мы ещё на нижнем острове, подлетаем к точке запуска Light Z,
+			-- экипируем Light и нажимаем Z, затем ждём подтверждения перехода.
+			if q.Name == "SkyExp1Quest" and q.Stage == 2 then
+				local skyHrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if not skyHrp or skyHrp.Position.Y < 4000 then
+					local lightApproach = Vector3.new(-4199.92, 1092.88, -370.29)
+					if not flyToSync(lightApproach, aliveRun, 0) then
+						if not aliveRun() then break end
+						task.wait(0.5)
+						continue
+					end
+					if not aliveRun() then break end
+
+					local lightTool
+					local function findLightTool()
+						for _, container in ipairs({player.Character, player:FindFirstChild("Backpack")}) do
+							if container then
+								for _, item in ipairs(container:GetChildren()) do
+									if item:IsA("Tool") and item.Name:lower():find("light", 1, true) then
+										return item
+									end
+								end
+							end
+						end
+						return nil
+					end
+
+					lightTool = findLightTool()
+					local skyHum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+					if not lightTool or not skyHum then
+						showNotification(T("notifQuest"), "Для перехода на Sky 2 нужен фрукт Light")
+						task.wait(2)
+						continue
+					end
+
+					if lightTool.Parent ~= player.Character then
+						local equipped = pcall(function() skyHum:EquipTool(lightTool) end)
+						if not equipped then task.wait(0.5) continue end
+					end
+					task.wait(0.35)
+					if not aliveRun() then break end
+
+					pcall(function()
+						VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Z, false, game)
+						task.wait(0.12)
+						VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Z, false, game)
+					end)
+
+					local skyDeadline = tick() + 10
+					repeat
+						task.wait(0.2)
+						skyHrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+					until not aliveRun() or (skyHrp and skyHrp.Position.Y > 4000) or tick() >= skyDeadline
+					if not aliveRun() then break end
+					if not skyHrp or skyHrp.Position.Y < 4000 then
+						showNotification(T("notifQuest"), "Light Z не перенёс на Sky 2 — повторяем")
+						task.wait(1)
+						continue
+					end
+				end
+			end
 
 			-- Fishman Island is reached through the entrance near the starting area.
 			if q.Name == "FishmanQuest" then
