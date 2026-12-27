@@ -669,7 +669,7 @@ local function flyToSync(targetPos, checkFn, yOffset)
 	if not startRoot then updateNoclipState() return false end
 	local startPosition = startRoot.Position
 	local useCruiseAltitude = Vector2.new(goal.X - startPosition.X, goal.Z - startPosition.Z).Magnitude > 250
-	local cruiseY = math.max(startPosition.Y, goal.Y, 1000)
+	local cruiseY = math.max(startPosition.Y, goal.Y, 30)
 
 	local function stillAllowed()
 		return not checkFn or checkFn()
