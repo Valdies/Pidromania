@@ -21,7 +21,7 @@ _G.PidromaniaAntiAfkConn = player.Idled:Connect(function()
 	end)
 end)
 
-local function mk(cls, props, parent)
+function mk(cls, props, parent)
 	local o = Instance.new(cls)
 	for k, v in pairs(props) do o[k] = v end
 	if parent then o.Parent = parent end
@@ -41,7 +41,7 @@ local translations = {
 		mysteriousForceFlyingBtn = "Летим к Mysterious Force... (отмена)",
 		locFlyingFmt = "Летим: %s (отмена)",
 		flightCancelled = "Полёт отменён",
-		freezeToggle = "Фриз игрока на месте", questFarmToggle = "Фарм квестов", materialFarmToggle = "Фарм предметов",
+		freezeToggle = "Фриз игрока на месте", questFarmToggle = "Фарм квестов", secondSeaQuestToggle = "Выполнить квест для перехода во второе море по достижении 700 лвл", materialFarmToggle = "Фарм предметов",
 		autoRaidToggle = "Авто Рейды", selectRaidBtn = "Выбрать рейд...", noRaidSelected = "Сначала выберите рейд!",
 		raidWindowTitle = "Выберите тему рейда",
 		raidFruitToggle = "Брать обычный фрукт из инвентаря (рейд)",
@@ -99,7 +99,7 @@ local translations = {
 		mysteriousForceFlyingBtn = "Flying to Mysterious Force... (cancel)",
 		locFlyingFmt = "Flying: %s (cancel)",
 		flightCancelled = "Flight cancelled",
-		freezeToggle = "Freeze player in place", questFarmToggle = "Quest Farm", materialFarmToggle = "Material Farm",
+		freezeToggle = "Freeze player in place", questFarmToggle = "Quest Farm", secondSeaQuestToggle = "Complete the Second Sea quest at level 700", materialFarmToggle = "Material Farm",
 		autoRaidToggle = "Auto Raid", selectRaidBtn = "Select raid...", noRaidSelected = "Select a raid first!",
 		raidWindowTitle = "Select raid theme",
 		raidFruitToggle = "Take common fruit from inventory (raid)",
@@ -157,7 +157,7 @@ local translations = {
 		mysteriousForceFlyingBtn = "Летимо до Mysterious Force... (скасування)",
 		locFlyingFmt = "Летимо: %s (скасування)",
 		flightCancelled = "Політ скасовано",
-		freezeToggle = "Фриз гравця на місці", questFarmToggle = "Фарм квестів", materialFarmToggle = "Фарм предметів",
+		freezeToggle = "Фриз гравця на місці", questFarmToggle = "Фарм квестів", secondSeaQuestToggle = "Виконати квест для переходу до другого моря після 700 рівня", materialFarmToggle = "Фарм предметів",
 		autoRaidToggle = "Авто Рейди", selectRaidBtn = "Обрати рейд...", noRaidSelected = "Спочатку оберіть рейд!",
 		raidWindowTitle = "Оберіть тему рейду",
 		raidFruitToggle = "Брати звичайний фрукт з інвентарю (рейд)",
@@ -252,6 +252,7 @@ local BRING_SPEED = 160
 
 local State = {
 	language = "ru",
+	autoSecondSeaEnabled = false, secondSeaTransitionActive = false, secondSeaResumeQuestFarm = false, secondSeaTransitionAttempted = false,
 	autoHakiEnabled = true,
 	alwaysShowRadar = false,
 	radarDistance = 1000,
@@ -273,7 +274,7 @@ local State = {
 	expectedMousePos = Vector2.new(0, 0), lastScriptAimMouse = 0,
 	isPressingSkill = false, lastSkillCast = 0, lastGunShot = 0, lastEquippedTool = nil, lastEquipTime = 0
 }
-local function T(k)
+function T(k)
 	local tbl = translations[State.language] or translations.ru
 	return tbl[k] or translations.ru[k] or k
 end
@@ -302,7 +303,7 @@ local PvpState = {
 }
 
 local friendCache = {}
-local function checkAndCacheFriend(plr)
+function checkAndCacheFriend(plr)
 	if plr == player then return end
 	for _, id in ipairs(FRIEND_IDS) do if plr.UserId == id then friendCache[plr.UserId] = true return end end
 	for _, name in ipairs(FRIEND_NAMES) do if plr.Name == name then friendCache[plr.UserId] = true return end end
@@ -314,21 +315,21 @@ end
 for _, plr in ipairs(Players:GetPlayers()) do checkAndCacheFriend(plr) end
 Players.PlayerAdded:Connect(checkAndCacheFriend)
 
-local function isFriendPlayer(plr)
+function isFriendPlayer(plr)
 	if friendCache[plr.UserId] ~= nil then return friendCache[plr.UserId] end
 	for _, id in ipairs(FRIEND_IDS) do if plr.UserId == id then return true end end
 	for _, name in ipairs(FRIEND_NAMES) do if plr.Name == name then return true end end
 	return false
 end
 
-local function isAnyFarmActive()
+function isAnyFarmActive()
 	return State.isQuestFarming or State.isMaterialFarming or State.isAutoRaiding
 		or State.isBonesFarming or State.isCakeFarming or State.isChristmasGiftFarming or State.isFishing or State.isFruitRolling or State.activeLocationFlight ~= nil
 		or State.mobFarmAboveActive or State.mobFarmBelowActive or State.fruitFarmActive or State.masteryFarmActive
 		or State.raidHoverActive or PvpState.active
 end
 
-local function isFarmingOrAttacking()
+function isFarmingOrAttacking()
 	return State.isQuestFarming or State.isMaterialFarming or State.isAutoRaiding
 		or State.isBonesFarming or State.isCakeFarming or State.isChristmasGiftFarming
 		or State.raidHoverActive or State.mobFarmAboveActive or State.mobFarmBelowActive
@@ -342,10 +343,10 @@ _G.PidromaniaMouseConn = UserInputService.InputChanged:Connect(function(input)
 		State.lastUserMouseMove = tick()
 	end
 end)
-local function isMousePausedByUser() return (tick() - State.lastUserMouseMove) < 2 end
-local function resetMousePauseOnStart() State.lastUserMouseMove = 0 State.ignoreMouseMoveUntil = tick() + 0.4 end
+function isMousePausedByUser() return (tick() - State.lastUserMouseMove) < 2 end
+function resetMousePauseOnStart() State.lastUserMouseMove = 0 State.ignoreMouseMoveUntil = tick() + 0.4 end
 
-local function showNotification(titleText, msgText)
+function showNotification(titleText, msgText)
 	if activeNotifications[msgText] then return end
 	activeNotifications[msgText] = true
 	local okCore, coreGui = pcall(function() return game:GetService("CoreGui") end)
@@ -365,8 +366,8 @@ local function showNotification(titleText, msgText)
 	end)
 end
 
--- === АВТО-ВКЛЮЧЕНИЕ HAKI ===
-local function isHakiEnabled()
+
+function isHakiEnabled()
 	local char = player.Character
 	if not char then return false end
 	if char:FindFirstChild("HasBuso") then return true end
@@ -374,7 +375,7 @@ local function isHakiEnabled()
 	return false
 end
 
-local function ensureHakiEnabled()
+function ensureHakiEnabled()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -398,12 +399,17 @@ local function ensureHakiEnabled()
 	return isHakiEnabled()
 end
 
-local FLOORS = { {1,"sea1",100117331123089}, {2,"sea2",79091703265657}, {3,"sea3",85211729168715} }
 
-local function getCurrentSea()
+local FLOORS = {
+	{1, "sea1", {85211729168715, 2753915549}},
+	{2, "sea2", {79091703265657, 4442272183}},
+	{3, "sea3", {100117331123089, 7449423635}},
+}
+
+function getCurrentSea()
 	local placeId = game.PlaceId
 	for _, floorData in ipairs(FLOORS) do
-		if placeId == floorData[3] then return floorData[1] end
+		if table.find(floorData[3], placeId) then return floorData[1] end
 	end
 	return 0
 end
@@ -488,6 +494,38 @@ local QUESTList = {
 	{Name="SubmergedQuest3",Stage=2,MinLevel=2725,MaxLevel=9999,Target="Grand Devotee",Count=8,SpawnLocation=Vector3.new(9719.88,-1989.86,10134.22)}
 }
 
+function getQuestForCurrentSea(level)
+    local sea = getCurrentSea()
+    if sea == 0 or type(level) ~= "number" then return nil end
+
+    local seaMin, seaMax
+    if sea == 1 then
+        seaMin, seaMax = 0, 699
+    elseif sea == 2 then
+        seaMin, seaMax = 700, 1499
+    else
+        seaMin, seaMax = 1500, math.huge
+    end
+
+    local firstInSea, lastInSea, matching = nil, nil, nil
+    for _, entry in ipairs(QUESTList) do
+        if entry.MinLevel >= seaMin and entry.MinLevel <= seaMax then
+            firstInSea = firstInSea or entry
+            lastInSea = entry
+            if level >= entry.MinLevel and level <= entry.MaxLevel then
+                matching = entry
+                break
+            end
+        end
+    end
+
+    if matching then return matching end
+    if not firstInSea then return nil end
+    if level < firstInSea.MinLevel then return firstInSea end
+    if level > lastInSea.MaxLevel then return lastInSea end
+    return nil
+end
+
 local MATERIALS = {
 	["BONES"] = {mobs={["Reborn Skeleton"]=true,["Living Zombie"]=true,["Demonic Soul"]=true,["Posessed Mummy"]=true}, spawnLocation=Vector3.new(-9475.51,172.48,6143.71)},
 	["DEMONIC_FLAME"] = {mobs={["Demonic Soul"]=true}, spawnLocation=Vector3.new(-9502.15,175.90,6157.83)},
@@ -508,12 +546,12 @@ local MATERIALS = {
 	["SCRAP_METAL_SEA3"] = {mobs={["Forest Pirate"]=true,["Pirate Millionaire"]=true}, spawnLocation=Vector3.new(-13347.04,332.75,-7782.38)}
 }
 
-local function saveConfig()
+function saveConfig()
 	if isLoadingConfig or suppressSave or not writefile then return end
 	pcall(function()
 		if isfolder and makefolder and not isfolder(CONFIG_DIR) then makefolder(CONFIG_DIR) end
 		local data = {
-			language = State.language, autoHakiEnabled = State.autoHakiEnabled,
+			language = State.language, autoSecondSeaEnabled = State.autoSecondSeaEnabled, autoHakiEnabled = State.autoHakiEnabled,
 			alwaysShowRadar = State.alwaysShowRadar, radarDistance = State.radarDistance,
 			useSkillsWhenFarming = State.useSkillsWhenFarming, mainWeapon = State.mainWeapon,
 			masteryTarget = State.masteryTarget, hpDrainPercent = State.hpDrainPercent, inputMethod = State.inputMethod,
@@ -530,7 +568,7 @@ local function saveConfig()
 	end)
 end
 
-local function loadConfig()
+function loadConfig()
 	if not (readfile and isfile) then return end
 	local ok, raw = pcall(function() if isfile(CONFIG_FILE) then return readfile(CONFIG_FILE) end return nil end)
 	if not ok or type(raw) ~= "string" or raw == "" then return end
@@ -540,6 +578,7 @@ local function loadConfig()
 	isLoadingConfig = true
 	if type(data.language) == "string" and translations[data.language] then State.language = data.language end
 	if type(data.autoHakiEnabled) == "boolean" then State.autoHakiEnabled = data.autoHakiEnabled end
+	if type(data.autoSecondSeaEnabled) == "boolean" then State.autoSecondSeaEnabled = data.autoSecondSeaEnabled end
 	if type(data.alwaysShowRadar) == "boolean" then State.alwaysShowRadar = data.alwaysShowRadar end
 	if type(data.radarDistance) == "number" then State.radarDistance = math.clamp(math.floor(data.radarDistance + 0.5), 100, 10000) end
 	if type(data.useSkillsWhenFarming) == "boolean" then State.useSkillsWhenFarming = data.useSkillsWhenFarming end
@@ -570,7 +609,7 @@ local function loadConfig()
 	isLoadingConfig = false
 end
 
-local function clearKnockbackState(char)
+function clearKnockbackState(char)
 	if not char then return end
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	if hum then
@@ -579,7 +618,7 @@ local function clearKnockbackState(char)
 	end
 end
 
-local function setNoclip(enabled)
+function setNoclip(enabled)
 	if enabled then
 		if Connections.noclip then return end
 		Connections.noclip = RunService.Stepped:Connect(function()
@@ -604,11 +643,11 @@ local function setNoclip(enabled)
 	end
 end
 
-local function updateNoclipState()
+function updateNoclipState()
 	if not isAnyFarmActive() and not Connections.flight then setNoclip(false) end
 end
 
-local function refreshLocationButtons()
+function refreshLocationButtons()
 	if UIRefs.subBtn and UIRefs.subBtn.Parent then
 		UIRefs.subBtn.Text = (State.activeLocationFlight == "submarine") and T("submergeFlyingBtn") or T("submergeBtn")
 	end
@@ -623,13 +662,13 @@ local function refreshLocationButtons()
 	end
 end
 
-local function stopFlight()
+function stopFlight()
 	if Connections.flight then Connections.flight:Disconnect() Connections.flight = nil end
 	if State.activeLocationFlight then State.activeLocationFlight = nil refreshLocationButtons() end
 	updateNoclipState()
 end
 
-local function flyTo(targetPos, onComplete)
+function flyTo(targetPos, onComplete)
 	stopFlight()
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -659,7 +698,7 @@ local function flyTo(targetPos, onComplete)
 	end)
 end
 
-local function flyToSync(targetPos, checkFn, yOffset)
+function flyToSync(targetPos, checkFn, yOffset)
 	local goal = Vector3.new(targetPos.X, targetPos.Y + (yOffset or 25), targetPos.Z)
 	task.spawn(function() pcall(function() player:RequestStreamAroundAsync(targetPos) end) end)
 	setNoclip(true)
@@ -690,9 +729,7 @@ local function flyToSync(targetPos, checkFn, yOffset)
 		local current = hrp.Position
 		local horizontalDistance = Vector2.new(goal.X - current.X, goal.Z - current.Z).Magnitude
 
-		-- На дальних перелётах сначала набираем безопасную высоту,
-		-- затем летим горизонтально над водой и только возле цели снижаемся.
-		-- Короткие перемещения (например, подлёт к мобу) не меняем.
+
 		local waypoint
 
 		if useCruiseAltitude and horizontalDistance > 100 and current.Y < cruiseY - 2 then
@@ -714,7 +751,7 @@ local function flyToSync(targetPos, checkFn, yOffset)
 			hrp.CFrame = CFrame.new(nextPosition)
 		end
 
-		-- Не даём физике постепенно стягивать персонажа вниз между кадрами.
+
 		hrp.AssemblyLinearVelocity = Vector3.zero
 		hrp.AssemblyAngularVelocity = Vector3.zero
 
@@ -731,7 +768,7 @@ local function flyToSync(targetPos, checkFn, yOffset)
 	return false
 end
 
-local function enterSubmergedIsland(checkFn)
+function enterSubmergedIsland(checkFn)
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if hrp and hrp.Position.Y < -500 then return true end
 	local net = ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net")
@@ -762,7 +799,7 @@ local function enterSubmergedIsland(checkFn)
 	return false
 end
 
-local function getMysteriousForcePos()
+function getMysteriousForcePos()
 	local npcs = Workspace:FindFirstChild("NPCs")
 	if npcs then
 		for _, n in ipairs(npcs:GetChildren()) do
@@ -772,7 +809,7 @@ local function getMysteriousForcePos()
 	return POS.MYSTERIOUS_FORCE
 end
 
-local function toggleLocationFlight(locKey, customPos)
+function toggleLocationFlight(locKey, customPos)
 	if State.activeLocationFlight == locKey then
 		stopFlight()
 		showNotification(T("notifSystem"), T("flightCancelled"))
@@ -805,7 +842,7 @@ local function toggleLocationFlight(locKey, customPos)
 	end
 end
 
-local function freezePlayer()
+function freezePlayer()
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not hrp then return end
 	local pos = hrp.CFrame
@@ -815,12 +852,10 @@ local function freezePlayer()
 		if r and r.Parent then r.CFrame = pos end
 	end)
 end
-local function unfreezePlayer() if Connections.freeze then Connections.freeze:Disconnect() Connections.freeze = nil end end
+function unfreezePlayer() if Connections.freeze then Connections.freeze:Disconnect() Connections.freeze = nil end end
 
--- === HARD BRING / FREEZE MOBS ===
--- Фиксируем только HumanoidRootPart, как в рабочем Nearby Mob Freezer.
--- Не меняем Humanoid states, WalkSpeed, JumpPower или CanCollide.
-local function registerBroughtMob(mob, hum)
+
+function registerBroughtMob(mob, hum)
     if not mob or not mob.Parent or not hum or not hum.Parent then return end
     if broughtMobs[mob] then return end
 
@@ -832,10 +867,10 @@ local function registerBroughtMob(mob, hum)
         wasAnchored = root.Anchored,
     }
 
-    -- Не закрепляем моб во время притягивания: сначала даём ему переместиться.
+
 end
 
-local function applyBroughtMobLock(mob)
+function applyBroughtMobLock(mob)
     local info = broughtMobs[mob]
     if not info or not mob or not mob.Parent then return end
 
@@ -845,7 +880,7 @@ local function applyBroughtMobLock(mob)
     end
 end
 
-local function restoreBroughtMob(mob)
+function restoreBroughtMob(mob)
     local info = broughtMobs[mob]
     if not info then return end
 
@@ -857,7 +892,7 @@ local function restoreBroughtMob(mob)
     broughtMobs[mob] = nil
 end
 
-local function restoreAllBroughtMobs()
+function restoreAllBroughtMobs()
     for mob in pairs(broughtMobs) do
         restoreBroughtMob(mob)
     end
@@ -866,7 +901,7 @@ local function restoreAllBroughtMobs()
     anchorPos = nil
 end
 
-local function startBringMobs()
+function startBringMobs()
     if Connections.bringMobs then return end
     State.bringMobsEnabled = true
     Connections.bringMobs = RunService.Heartbeat:Connect(function(dt)
@@ -925,8 +960,8 @@ local function startBringMobs()
                     local info = broughtMobs[mob]
 
                     if remaining > 2 then
-                        -- Во время перемещения не анкерим корень: серверу проще
-                        -- подтвердить позицию моба и последующие попадания.
+
+
                         if info and not info.wasAnchored then
                             root.Anchored = false
                         end
@@ -936,7 +971,7 @@ local function startBringMobs()
                         root.CFrame = CFrame.new(targetPos)
                         root.AssemblyLinearVelocity = Vector3.zero
                         root.AssemblyAngularVelocity = Vector3.zero
-                        -- Фриз включается только после того, как моб уже приведён.
+
                         applyBroughtMobLock(mob)
                     end
                 end
@@ -949,7 +984,7 @@ local function startBringMobs()
     end)
 end
 
-local function stopBringMobs()
+function stopBringMobs()
     State.bringMobsEnabled = false
     if Connections.bringMobs then
         Connections.bringMobs:Disconnect()
@@ -958,7 +993,7 @@ local function stopBringMobs()
     restoreAllBroughtMobs()
 end
 
-local function moveScriptMouseTo(x, y)
+function moveScriptMouseTo(x, y)
 	scriptMoveSeq += 1
 	local mySeq = scriptMoveSeq
 	State.expectedMousePos = Vector2.new(x, y)
@@ -970,7 +1005,7 @@ local function moveScriptMouseTo(x, y)
 	end)
 end
 
-local function enableShiftLockAndAim(targetRoot, forceMouseNow)
+function enableShiftLockAndAim(targetRoot, forceMouseNow)
 	if isMousePausedByUser() then
 		pcall(function() UserGameSettings.RotationType = Enum.RotationType.MovementRelative end)
 		return
@@ -996,13 +1031,13 @@ local function enableShiftLockAndAim(targetRoot, forceMouseNow)
 	end
 end
 
-local function disableShiftLockIfIdle()
+function disableShiftLockIfIdle()
 	if not (State.fruitFarmActive or State.masteryFarmActive or State.mobFarmAboveActive or State.mobFarmBelowActive or State.isQuestFarming or State.isMaterialFarming or State.isBonesFarming or State.isCakeFarming or State.isAutoRaiding or State.raidHoverActive or PvpState.active) then
 		pcall(function() UserGameSettings.RotationType = Enum.RotationType.MovementRelative end)
 	end
 end
 
-local function flyToTarget(target, yOffset, lookAtTarget)
+function flyToTarget(target, yOffset, lookAtTarget)
 	local char = player.Character
 	local rootPart = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1016,7 +1051,7 @@ local function flyToTarget(target, yOffset, lookAtTarget)
 	rootPart.AssemblyAngularVelocity = Vector3.zero
 end
 
-local function getToolByCategory(category)
+function getToolByCategory(category)
 	local fruitWord = nil
 	if category == "Blox Fruit" then
 		local df = player:FindFirstChild("Data") and player.Data:FindFirstChild("DevilFruit")
@@ -1041,7 +1076,7 @@ local function getToolByCategory(category)
 	return nil, false
 end
 
-local function equipCategory(category)
+function equipCategory(category)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (hum and hum.Health > 0) then return nil end
@@ -1056,7 +1091,7 @@ local function equipCategory(category)
 	return tool
 end
 
-local function hasFruitM1(fruitTool)
+function hasFruitM1(fruitTool)
 	if not fruitTool then return false end
 	local lcr = fruitTool:FindFirstChild("LeftClickRemote", true)
 	if (lcr and lcr:IsA("RemoteEvent")) or fruitTool:GetAttribute("CooldownTAP") ~= nil then return true end
@@ -1064,7 +1099,7 @@ local function hasFruitM1(fruitTool)
 	return type(eff) == "string" and eff:find("M1") ~= nil
 end
 
-local function toolHasSkill(tool, keyName)
+function toolHasSkill(tool, keyName)
 	if not tool then return true end
 	local hasInUI = nil
 	pcall(function()
@@ -1088,7 +1123,7 @@ local function toolHasSkill(tool, keyName)
 	return true
 end
 
-local function isSkillOnCooldown(tool, keyName)
+function isSkillOnCooldown(tool, keyName)
 	if not tool then return false end
 	local onCd = false
 	pcall(function()
@@ -1099,14 +1134,14 @@ local function isSkillOnCooldown(tool, keyName)
 	return onCd
 end
 
-local function getToken()
+function getToken()
 	local t = player.Character and player.Character:FindFirstChild("AttackToken")
 	return t and t.Value or "10388e88"
 end
 
 local lastFruitM1 = 0
 
-local function attackTarget(target)
+function attackTarget(target)
 	if not (target and target.Parent) then return end
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -1139,45 +1174,65 @@ local function attackTarget(target)
 	end)
 end
 
-local function sendSkillKey(keyName, tool, targetRoot)
-	-- Скиллы отправляются игровыми сетевыми вызовами, без эмуляции Z/X/C/V/F.
+local skillKeyBusy = false
+
+function sendSkillKey(keyName, tool, targetRoot)
+
+
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (char and hum and keyName and table.find(SKILL_ORDER, keyName)) then return false end
+	if skillKeyBusy then return false end
+	if not VirtualInputManager then
 
-	local fruitRemote = tool and tool:FindFirstChild("RemoteEvent", true)
-	if fruitRemote and fruitRemote:IsA("RemoteEvent") then
-		pcall(function() fruitRemote:FireServer(true, keyName) end)
+		return false
 	end
 
-	local root = char:FindFirstChild("HumanoidRootPart")
-	local aimPosition = (targetRoot and targetRoot.Position) or (root and root.Position)
-	if not aimPosition then return false end
+	local keyCode = Enum.KeyCode[keyName]
+	if not keyCode then
 
-	local ok, result = pcall(function()
-		return hum:InvokeServer(keyName, aimPosition)
+		return false
+	end
+
+	skillKeyBusy = true
+	local pressed = false
+	local ok, err = pcall(function()
+		VirtualInputManager:SendKeyEvent(true, keyCode, false, game)
+		pressed = true
+		task.wait(0.08)
+		VirtualInputManager:SendKeyEvent(false, keyCode, false, game)
+		pressed = false
 	end)
-	return ok, result
+
+
+	if pressed then
+		pcall(function() VirtualInputManager:SendKeyEvent(false, keyCode, false, game) end)
+	end
+	skillKeyBusy = false
+	if not ok then
+
+		return false
+	end
+	return true
 end
 
-local function sendMouseClick()
+function sendMouseClick()
 	if isMousePausedByUser() then return end
 	if State.inputMethod == "Keypress" and mouse1click then mouse1click() return end
 	if not VirtualInputManager then return end
-	-- Безопасная точка для обычного авто-клика: самый верхний левый пиксель.
-	-- Прицельные клики по объектам/воде/кнопкам ниже остаются на своих координатах,
-	-- иначе эти функции перестанут попадать в нужную цель.
+
+
 	local clickX, clickY = 1, 1
 	VirtualInputManager:SendMouseButtonEvent(clickX, clickY, 0, true, game, 0)
 	task.wait(0.05)
 	VirtualInputManager:SendMouseButtonEvent(clickX, clickY, 0, false, game, 0)
 end
 
-local function useNextSelectedSkill(tool, targetRoot)
+function useNextSelectedSkill(tool, targetRoot, allSkills)
 	if not tool or State.isPressingSkill or (tick() - State.lastEquipTime < 0.25) or (tick() - State.lastSkillCast < 0.85) then return end
 	local ready, fallback = {}, {}
 	for _, k in ipairs(SKILL_ORDER) do
-		if State.selectedSkills[k] and toolHasSkill(tool, k) then
+		if (allSkills or State.selectedSkills[k]) and toolHasSkill(tool, k) then
 			table.insert(fallback, k)
 			if not isSkillOnCooldown(tool, k) then table.insert(ready, k) end
 		end
@@ -1193,11 +1248,11 @@ local function useNextSelectedSkill(tool, targetRoot)
 	task.spawn(function() pcall(sendSkillKey, keyName, tool, targetRoot) State.isPressingSkill = false end)
 end
 
-local function attackWithGun(gunTool, target, useSkillsToo, suppressAimWithoutSkills)
+function attackWithGun(gunTool, target, useSkillsToo, suppressAimWithoutSkills, allSkills)
 	local targetRoot = gunTool and target and target.Parent and target:FindFirstChild("HumanoidRootPart")
 	if not targetRoot then return end
 	if useSkillsToo ~= false or not suppressAimWithoutSkills then enableShiftLockAndAim(targetRoot, false) end
-	if useSkillsToo ~= false then useNextSelectedSkill(gunTool, targetRoot) end
+	if useSkillsToo ~= false then useNextSelectedSkill(gunTool, targetRoot, allSkills) end
 	if not isMousePausedByUser() and not State.isPressingSkill and (tick() - State.lastSkillCast >= 0.65) and (tick() - State.lastGunShot >= 0.35) and (tick() - State.lastEquipTime >= 0.25) then
 		State.lastGunShot = tick()
 		if not suppressAimWithoutSkills or useSkillsToo ~= false then enableShiftLockAndAim(targetRoot, true) end
@@ -1205,7 +1260,7 @@ local function attackWithGun(gunTool, target, useSkillsToo, suppressAimWithoutSk
 	end
 end
 
-local function performCategoryAttack(category, target, useSkillsToo, suppressAimWithoutSkills)
+function performCategoryAttack(category, target, useSkillsToo, suppressAimWithoutSkills, allSkills)
 	local myHum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if not (myHum and myHum.Health > 0) then return end
 	local tool = equipCategory(category)
@@ -1215,20 +1270,20 @@ local function performCategoryAttack(category, target, useSkillsToo, suppressAim
 		if tool and hasFruitM1(tool) and not State.isPressingSkill then attackTarget(target) end
 		if useSkillsToo then
 			enableShiftLockAndAim(targetRoot, false)
-			useNextSelectedSkill(tool, targetRoot)
+			useNextSelectedSkill(tool, targetRoot, allSkills)
 		end
 	elseif category == "Gun" then
-		attackWithGun(tool, target, useSkillsToo, suppressAimWithoutSkills)
+		attackWithGun(tool, target, useSkillsToo, suppressAimWithoutSkills, allSkills)
 	else
 		if not State.isPressingSkill then attackTarget(target) end
 		if useSkillsToo then
 			enableShiftLockAndAim(targetRoot, false)
-			useNextSelectedSkill(tool, targetRoot)
+			useNextSelectedSkill(tool, targetRoot, allSkills)
 		end
 	end
 end
 
-local function getNearestMob(maxRadius)
+function getNearestMob(maxRadius)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local enemies = Workspace:FindFirstChild("Enemies")
 	if not (root and enemies) then return nil end
@@ -1243,7 +1298,7 @@ local function getNearestMob(maxRadius)
 	return nearest
 end
 
-local function findNearestMobByTable(tbl)
+function findNearestMobByTable(tbl)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local enemies = Workspace:FindFirstChild("Enemies")
 	if not (root and enemies) then return nil end
@@ -1258,7 +1313,7 @@ local function findNearestMobByTable(tbl)
 	return nearest
 end
 
-local function findMobBySubstring(subList)
+function findMobBySubstring(subList)
 	local enemies = Workspace:FindFirstChild("Enemies")
 	if not enemies then return nil end
 	for _, e in ipairs(enemies:GetChildren()) do
@@ -1274,7 +1329,7 @@ local function findMobBySubstring(subList)
 	return nil
 end
 
-local function getNearestTarget()
+function getNearestTarget()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return nil end
 	local nearest = getNearestMob(500)
@@ -1305,7 +1360,7 @@ task.spawn(function()
 	end
 end)
 
-local function stopAllMobHoverModes(exceptKey)
+function stopAllMobHoverModes(exceptKey)
 	local map = {
 		mobFarmAbove = {"mobFarmAboveActive", "mobFarmAbove"},
 		mobFarmBelow = {"mobFarmBelowActive", "mobFarmBelow"},
@@ -1323,14 +1378,14 @@ local function stopAllMobHoverModes(exceptKey)
 	updateNoclipState()
 end
 
-local function isMyCharAlive()
+function isMyCharAlive()
 	local c = player.Character
 	local r = c and c:FindFirstChild("HumanoidRootPart")
 	local h = c and c:FindFirstChildOfClass("Humanoid")
 	return (r and h and h.Health > 0), c, r, h
 end
 
-local function startMobFarmAbove()
+function startMobFarmAbove()
 	if State.mobFarmAboveActive then return end
 	stopAllMobHoverModes("mobFarmAbove") resetMousePauseOnStart() State.mobFarmAboveActive = true setNoclip(true)
 	local lastAtk = 0
@@ -1350,22 +1405,22 @@ local function startMobFarmAbove()
 			if anchorMob == lockedMob then anchorMob = nil anchorPos = nil end
 			lockedMob, frozenCFrame = nil, nil
 			State.currentHoverMob = nil
-			return -- На один кадр отпускаем заморозку перед выбором следующей цели.
+			return
 		end
 		if not lockedMob then
 			local nextMob = getNearestMob(1000)
 			if nextMob then
 				local nextRoot = nextMob:FindFirstChild("HumanoidRootPart")
 				if nextRoot then
-					-- Подлетаем к новой цели, прежде чем фиксировать позицию.
+
 					hrp.CFrame = CFrame.new(nextRoot.Position + Vector3.new(0, 15, 0))
 					hrp.AssemblyLinearVelocity = Vector3.zero
 					hrp.AssemblyAngularVelocity = Vector3.zero
 					lockedMob = nextMob
 					frozenCFrame = hrp.CFrame
 					anchorMob = lockedMob
-					-- Используем тот же вертикальный оффсет, что и обычный Bring Mobs:
-					-- цель удерживается на 15 studs относительно персонажа, а не внутри него.
+
+
 					anchorPos = (hrp.Position - Vector3.new(0, 15, 0))
 					registerBroughtMob(lockedMob, lockedMob:FindFirstChildOfClass("Humanoid"))
 					State.currentHoverMob = lockedMob
@@ -1377,7 +1432,7 @@ local function startMobFarmAbove()
 			local mobHum = lockedMob:FindFirstChildOfClass("Humanoid")
 			local mobRoot = lockedMob:FindFirstChild("HumanoidRootPart")
 			if mobHum and mobHum.Health > 0 and mobRoot then
-				-- Держим персонажа неподвижно, а выбранную цель — прямо под ногами.
+
 				hrp.CFrame = CFrame.new(frozenCFrame.Position) * (hrp.CFrame - hrp.Position)
 				hrp.AssemblyLinearVelocity = Vector3.zero
 				hrp.AssemblyAngularVelocity = Vector3.zero
@@ -1393,14 +1448,14 @@ local function startMobFarmAbove()
 		end
 	end)
 end
-local function stopMobFarmAbove()
+function stopMobFarmAbove()
 	if Connections.mobFarmAbove then Connections.mobFarmAbove:Disconnect() Connections.mobFarmAbove=nil end
 	if State.currentHoverMob then restoreBroughtMob(State.currentHoverMob) end
 	if anchorMob == State.currentHoverMob then anchorMob = nil anchorPos = nil end
 	State.mobFarmAboveActive=false State.currentHoverMob=nil updateNoclipState() disableShiftLockIfIdle()
 end
 
-local function startMobFarmBelow()
+function startMobFarmBelow()
 	if State.mobFarmBelowActive then return end
 	stopAllMobHoverModes("mobFarmBelow") resetMousePauseOnStart() State.mobFarmBelowActive = true setNoclip(true)
 	local lastAtk = 0
@@ -1420,22 +1475,22 @@ local function startMobFarmBelow()
 			if anchorMob == lockedMob then anchorMob = nil anchorPos = nil end
 			lockedMob, frozenCFrame = nil, nil
 			State.currentHoverMob = nil
-			return -- На один кадр отпускаем заморозку перед выбором следующей цели.
+			return
 		end
 		if not lockedMob then
 			local nextMob = getNearestMob(1000)
 			if nextMob then
 				local nextRoot = nextMob:FindFirstChild("HumanoidRootPart")
 				if nextRoot then
-					-- Для режима -15Y сохраняем исходную высоту под целью.
+
 					hrp.CFrame = CFrame.new(nextRoot.Position + Vector3.new(0, -15, 0))
 					hrp.AssemblyLinearVelocity = Vector3.zero
 					hrp.AssemblyAngularVelocity = Vector3.zero
 					lockedMob = nextMob
 					frozenCFrame = hrp.CFrame
 					anchorMob = lockedMob
-					-- В режиме -15Y повторяем позиционирование обычного Bring Mobs:
-					-- моб удерживается на 15 studs выше персонажа, вне его хитбокса.
+
+
 					anchorPos = (hrp.Position + Vector3.new(0, 15, 0))
 					registerBroughtMob(lockedMob, lockedMob:FindFirstChildOfClass("Humanoid"))
 					State.currentHoverMob = lockedMob
@@ -1447,7 +1502,7 @@ local function startMobFarmBelow()
 			local mobHum = lockedMob:FindFirstChildOfClass("Humanoid")
 			local mobRoot = lockedMob:FindFirstChild("HumanoidRootPart")
 			if mobHum and mobHum.Health > 0 and mobRoot then
-				-- Держим персонажа неподвижно, а выбранную цель — прямо под ногами.
+
 				hrp.CFrame = CFrame.new(frozenCFrame.Position) * (hrp.CFrame - hrp.Position)
 				hrp.AssemblyLinearVelocity = Vector3.zero
 				hrp.AssemblyAngularVelocity = Vector3.zero
@@ -1463,14 +1518,14 @@ local function startMobFarmBelow()
 		end
 	end)
 end
-local function stopMobFarmBelow()
+function stopMobFarmBelow()
 	if Connections.mobFarmBelow then Connections.mobFarmBelow:Disconnect() Connections.mobFarmBelow=nil end
 	if State.currentHoverMob then restoreBroughtMob(State.currentHoverMob) end
 	if anchorMob == State.currentHoverMob then anchorMob = nil anchorPos = nil end
 	State.mobFarmBelowActive=false State.currentHoverMob=nil updateNoclipState() disableShiftLockIfIdle()
 end
 
-local function startFruitFarm()
+function startFruitFarm()
 	if State.fruitFarmActive then return end
 	stopAllMobHoverModes("fruitFarm") resetMousePauseOnStart() State.fruitFarmActive = true setNoclip(true)
 	local lastAtk = 0
@@ -1486,53 +1541,291 @@ local function startFruitFarm()
 		end
 	end)
 end
-local function stopFruitFarm() if Connections.fruitFarm then Connections.fruitFarm:Disconnect() Connections.fruitFarm=nil end State.fruitFarmActive=false State.currentHoverMob=nil updateNoclipState() disableShiftLockIfIdle() end
+function stopFruitFarm() if Connections.fruitFarm then Connections.fruitFarm:Disconnect() Connections.fruitFarm=nil end State.fruitFarmActive=false State.currentHoverMob=nil updateNoclipState() disableShiftLockIfIdle() end
 
-local function startMasteryFarm()
+local masteryRunToken = 0
+
+function getMasteryQuestUI()
+	local pGui = player:FindFirstChild("PlayerGui")
+	if not pGui then return nil, nil end
+	local hudRoot = pGui:FindFirstChild("HUDRoot")
+	local core = hudRoot and hudRoot:FindFirstChild("Root") and hudRoot.Root:FindFirstChild("HUD") and hudRoot.Root:FindFirstChild("CoreSafeArea")
+	local qw = core and core:FindFirstChild("QuestWindow")
+	if qw then return qw, qw:FindFirstChild("Title_1") end
+	local main = pGui:FindFirstChild("Main")
+	local oldQ = main and main:FindFirstChild("Quest")
+	if oldQ then return oldQ, oldQ:FindFirstChild("Title", true) end
+	return nil, nil
+end
+
+function startMasteryFarm()
 	if State.masteryFarmActive then return end
-	stopAllMobHoverModes("masteryFarm") resetMousePauseOnStart() State.masteryFarmActive = true setNoclip(true)
+	stopAllMobHoverModes("masteryFarm")
+	resetMousePauseOnStart()
+	masteryRunToken += 1
+	local myToken = masteryRunToken
+	local function aliveRun()
+		return State.masteryFarmActive and masteryRunToken == myToken
+	end
+
+	State.masteryFarmActive = true
+	State.currentQuestTarget = nil
+	State.currentHoverMob = nil
+	setNoclip(true)
 	showNotification(T("notifSystem"), "Mastery Farm: " .. State.masteryTarget)
-	local lastAtk = 0
-	Connections.masteryFarm = RunService.Heartbeat:Connect(function()
-		local alive, c = isMyCharAlive()
-		if not alive then State.currentHoverMob = nil return end
-		clearKnockbackState(c)
-		local mob = getNearestMob(1000)
-		State.currentHoverMob = mob
-		local hum = mob and mob:FindFirstChild("Humanoid")
-		local mobRoot = mob and mob:FindFirstChild("HumanoidRootPart")
-		if not (hum and hum.Health > 0 and mobRoot) then return end
-		flyToTarget(mob, 15, true)
-		enableShiftLockAndAim(mobRoot, false)
-		if tick() - lastAtk < 0.1 then return end
-		lastAtk = tick()
-		local keepRatio = (100 - State.hpDrainPercent) / 100
-		local hpRatio = hum.Health / math.max(hum.MaxHealth, 1)
-		local tc = State.masteryTarget
-		if tc == "Melee" or tc == "Sword" then
-			equipCategory(tc) attackTarget(mob)
-		elseif tc == "Blox Fruit" then
-			if hpRatio > keepRatio and State.mainWeapon ~= "Blox Fruit" then
-				performCategoryAttack(State.mainWeapon, mob, false)
-			else
-				local eq = equipCategory("Blox Fruit")
-				if not eq then showNotification(T("notifMastery"), T("notifNoFruit")) return end
-				if hasFruitM1(eq) and not State.isPressingSkill then attackTarget(mob) end
-				useNextSelectedSkill(eq, mobRoot)
+
+	task.spawn(function()
+		local fishmanTravelActive = false
+		local fishmanApproach = Vector3.new(4051.26, -4.01, -1818.87)
+		local fishmanEntrance = Vector3.new(61163.85, 11.68, 1819.78)
+		local lastQuestKey = nil
+
+		while aliveRun() do
+			local charAlive, char = isMyCharAlive()
+			if not charAlive then
+				State.currentHoverMob = nil
+				task.wait(0.2)
+				continue
 			end
-		elseif tc == "Gun" then
-			if hpRatio > keepRatio and State.mainWeapon ~= "Gun" then
-				performCategoryAttack(State.mainWeapon, mob, false)
-			else
-				local gt = equipCategory("Gun")
-				if gt then attackWithGun(gt, mob, true) end
+			clearKnockbackState(char)
+
+			local sea = getCurrentSea()
+
+			local dataFolder = player:FindFirstChild("Data")
+			local levelValue = dataFolder and dataFolder:FindFirstChild("Level")
+			local lvl = levelValue and ((levelValue:IsA("IntValue") or levelValue:IsA("NumberValue")) and levelValue.Value or nil)
+			if not lvl then
+				local pGui = player:FindFirstChild("PlayerGui")
+				local hud = pGui and pGui:FindFirstChild("HUDRoot")
+				local levelLabel = hud and hud:FindFirstChild("Level", true)
+				if levelLabel and levelLabel:IsA("TextLabel") then lvl = tonumber(string.match(levelLabel.Text, "%d+")) end
 			end
+			if sea == 0 then
+				State.currentHoverMob = nil
+				showNotification(T("notifMastery"), "Не удалось определить море (PlaceId)")
+				task.wait(2)
+				continue
+			end
+			if not lvl then task.wait(1) continue end
+
+
+			local seaMin, seaMax
+			if sea == 1 then seaMin, seaMax = 0, 699
+			elseif sea == 2 then seaMin, seaMax = 700, 1499
+			else seaMin, seaMax = 1500, math.huge end
+			local q
+			for _, entry in ipairs(QUESTList) do
+				if entry.MinLevel >= seaMin and entry.MinLevel <= seaMax and lvl >= entry.MinLevel and lvl <= entry.MaxLevel then
+					q = entry
+					break
+				end
+			end
+			if not q then
+				State.currentHoverMob = nil
+				showNotification(T("notifMastery"), "Квест для этого моря и уровня не найден: " .. tostring(lvl))
+				task.wait(2)
+				continue
+			end
+
+
+			local hrp = char:FindFirstChild("HumanoidRootPart")
+			if q.Name == "FishmanQuest" then
+				if not hrp or hrp.Position.X < 50000 then
+					State.currentHoverMob = nil
+					if not flyToSync(fishmanApproach, aliveRun) then
+						if not aliveRun() then break end
+						task.wait(0.4)
+						continue
+					end
+					if not aliveRun() then break end
+					pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("requestEntrance", fishmanEntrance) end)
+					local deadline = tick() + 8
+					repeat
+						task.wait(0.2)
+						hrp = nil
+						local cc = player.Character
+						hrp = cc and cc:FindFirstChild("HumanoidRootPart")
+					until not aliveRun() or (hrp and hrp.Position.X > 50000) or tick() >= deadline
+					if not aliveRun() then break end
+					if not hrp or hrp.Position.X < 50000 then task.wait(0.8) continue end
+				end
+				fishmanTravelActive = true
+			elseif fishmanTravelActive then
+				fishmanTravelActive = false
+				local resetHum = char:FindFirstChildOfClass("Humanoid")
+				if resetHum then pcall(function() resetHum.Health = 0 end) end
+				local deadline = tick() + 12
+				repeat task.wait(0.2) until not aliveRun() or (player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character:FindFirstChildOfClass("Humanoid") and player.Character:FindFirstChildOfClass("Humanoid").Health > 0) or tick() >= deadline
+				if not aliveRun() then break end
+				continue
+			end
+
+
+			if q.SpawnLocation.Y < -500 then
+				local current = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				if not current or current.Position.Y > -500 then
+					State.currentHoverMob = nil
+					if not enterSubmergedIsland(aliveRun) then
+						if not aliveRun() then break end
+						task.wait(1)
+						continue
+					end
+				end
+			end
+
+			State.currentQuestTarget = q.Target
+			State.currentHoverMob = nil
+			local questGui, titleObj = getMasteryQuestUI()
+			local questMatches = questGui and questGui.Visible and titleObj and titleObj:IsA("TextLabel") and titleObj.Text:lower():find(q.Target:lower(), 1, true)
+			if not questMatches then
+				if questGui and questGui.Visible then
+					pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("AbandonQuest") end)
+					task.wait(0.25)
+				end
+
+				if not flyToSync(q.SpawnLocation, aliveRun) then
+					if not aliveRun() then break end
+					task.wait(0.4)
+					continue
+				end
+				if not aliveRun() then break end
+				pcall(function() ReplicatedStorage.Remotes.CommF_:InvokeServer("StartQuest", q.Name, q.Stage) end)
+				local took = false
+				for _ = 1, 15 do
+					task.wait(0.15)
+					if not aliveRun() then break end
+					questGui, titleObj = getMasteryQuestUI()
+					if questGui and questGui.Visible and titleObj and titleObj:IsA("TextLabel") and titleObj.Text:lower():find(q.Target:lower(), 1, true) then
+						took = true
+						break
+					end
+				end
+				if not aliveRun() then break end
+				if not took then
+					showNotification(T("notifMastery"), "Не удалось взять " .. q.Name .. " — повторяю")
+					task.wait(0.8)
+					continue
+				end
+			end
+
+			lastQuestKey = tostring(sea) .. ":" .. q.Name .. ":" .. tostring(q.Stage)
+			local targetSet = {[q.Target] = true}
+			local tracked, counted = {}, {}
+			local killedCount = 0
+			local lastAtk = 0
+			local questFinished = false
+
+			while aliveRun() and not questFinished do
+				local okChar, cAlive, root = isMyCharAlive()
+				if not okChar then
+					State.currentHoverMob = nil
+					task.wait(0.2)
+					break
+				end
+				clearKnockbackState(cAlive)
+
+				questGui = select(1, getMasteryQuestUI())
+				if (questGui and not questGui.Visible) or killedCount >= q.Count then
+					questFinished = true
+					break
+				end
+
+				if q.SpawnLocation.Y < -500 and root.Position.Y > -500 then
+					State.currentHoverMob = nil
+					if enterSubmergedIsland(aliveRun) and aliveRun() then
+						flyToSync(q.SpawnLocation, aliveRun)
+					end
+					continue
+				end
+
+				local enemies = Workspace:FindFirstChild("Enemies")
+				if enemies then
+					for _, enemy in ipairs(enemies:GetChildren()) do
+						local enemyHum = enemy:FindFirstChildOfClass("Humanoid")
+						if targetSet[enemy.Name] and enemyHum and enemyHum.Health > 0 and not tracked[enemy] then
+							tracked[enemy] = true
+							enemyHum.Died:Connect(function()
+								if not counted[enemy] then killedCount += 1 counted[enemy] = true end
+								tracked[enemy] = nil
+							end)
+						end
+					end
+				end
+
+				local mob = findNearestMobByTable(targetSet)
+				local mobHum = mob and mob:FindFirstChildOfClass("Humanoid")
+				local mobRoot = mob and mob:FindFirstChild("HumanoidRootPart")
+				if mobHum and mobHum.Health > 0 and mobRoot then
+					State.currentHoverMob = mob
+					local distance = (root.Position - mobRoot.Position).Magnitude
+					if distance > 200 then
+
+						flyToSync(mobRoot.Position, function()
+							return aliveRun() and mob.Parent ~= nil and mobHum.Health > 0
+						end, 15)
+					else
+						flyToTarget(mob, 15, State.masteryTarget == "Blox Fruit" or State.masteryTarget == "Gun")
+						if tick() - lastAtk >= 0.1 then
+							lastAtk = tick()
+							local keepRatio = (100 - State.hpDrainPercent) / 100
+						local hpRatio = mobHum.Health / math.max(mobHum.MaxHealth, 1)
+						local tc = State.masteryTarget
+						if tc == "Melee" or tc == "Sword" then
+							equipCategory(tc)
+							attackTarget(mob)
+						elseif tc == "Blox Fruit" then
+							if hpRatio > keepRatio and State.mainWeapon ~= "Blox Fruit" then
+								performCategoryAttack(State.mainWeapon, mob, false)
+							else
+								local eq = equipCategory("Blox Fruit")
+								if eq then
+									if hasFruitM1(eq) and not State.isPressingSkill then attackTarget(mob) end
+									useNextSelectedSkill(eq, mobRoot)
+								else
+									showNotification(T("notifMastery"), T("notifNoFruit"))
+									task.wait(1)
+								end
+							end
+						elseif tc == "Gun" then
+							if hpRatio > keepRatio and State.mainWeapon ~= "Gun" then
+								performCategoryAttack(State.mainWeapon, mob, false)
+							else
+								local gt = equipCategory("Gun")
+								if gt then attackWithGun(gt, mob, true) end
+							end
+						end
+						RunService.Heartbeat:Wait()
+					end
+					end
+				else
+					State.currentHoverMob = nil
+
+					local goal = q.SpawnLocation + Vector3.new(0, 25, 0)
+					local delta = goal - root.Position
+					if delta.Magnitude > 120 then
+						flyToSync(q.SpawnLocation, aliveRun)
+					else
+						local dt = RunService.Heartbeat:Wait()
+						if delta.Magnitude > 0.01 then root.CFrame = CFrame.new(root.Position + delta.Unit * math.min(delta.Magnitude, MAX_FLIGHT_SPEED * dt)) end
+						root.AssemblyLinearVelocity = Vector3.zero
+					end
+				end
+			end
+			task.wait(0.1)
+		end
+
+		if masteryRunToken == myToken then
+			State.masteryFarmActive = false
+			State.currentQuestTarget = nil
+			State.currentHoverMob = nil
+			updateNoclipState()
+			disableShiftLockIfIdle()
 		end
 	end)
 end
-local function stopMasteryFarm() if Connections.masteryFarm then Connections.masteryFarm:Disconnect() Connections.masteryFarm=nil end State.masteryFarmActive=false State.currentHoverMob=nil updateNoclipState() disableShiftLockIfIdle() showNotification(T("notifSystem"), T("notifMasteryStop")) end
+function stopMasteryFarm() masteryRunToken += 1 if Connections.masteryFarm then Connections.masteryFarm:Disconnect() Connections.masteryFarm=nil end State.masteryFarmActive=false State.currentQuestTarget=nil State.currentHoverMob=nil updateNoclipState() disableShiftLockIfIdle() showNotification(T("notifSystem"), T("notifMasteryStop")) end
 
-local function startRaidHover()
+function startRaidHover()
 	if State.raidHoverActive then return end
 	State.raidHoverActive = true
 	resetMousePauseOnStart()
@@ -1550,9 +1843,9 @@ local function startRaidHover()
 		end
 	end)
 end
-local function stopRaidHover() if Connections.raidHover then Connections.raidHover:Disconnect() Connections.raidHover=nil end State.raidHoverActive=false State.currentHoverMob=nil updateNoclipState() disableShiftLockIfIdle() end
+function stopRaidHover() if Connections.raidHover then Connections.raidHover:Disconnect() Connections.raidHover=nil end State.raidHoverActive=false State.currentHoverMob=nil updateNoclipState() disableShiftLockIfIdle() end
 
-local function getPlayerLevel()
+function getPlayerLevel()
 	local data = player:FindFirstChild("Data")
 	local lv = data and data:FindFirstChild("Level")
 	if lv and (lv:IsA("IntValue") or lv:IsA("NumberValue")) then return lv.Value end
@@ -1566,7 +1859,7 @@ local function getPlayerLevel()
 	return nil
 end
 
-local function getQuestUI()
+function getQuestUI()
 	local pGui = player:FindFirstChild("PlayerGui")
 	if not pGui then return nil, nil end
 	local hudRoot = pGui:FindFirstChild("HUDRoot")
@@ -1579,7 +1872,7 @@ local function getQuestUI()
 	return nil, nil
 end
 
-local function startQuestFarm()
+function startQuestFarm()
 	if State.isQuestFarming then return end
 	SessionIds.quest += 1
 	local myId = SessionIds.quest
@@ -1599,17 +1892,21 @@ local function startQuestFarm()
 
 			local lvl = getPlayerLevel()
 			if not lvl then showNotification(T("notifQuest"), T("notifNoLevel")) task.wait(2) continue end
-			local q = nil
-			for _, x in ipairs(QUESTList) do if lvl >= x.MinLevel and lvl <= x.MaxLevel then q = x break end end
-			if not q then showNotification(T("notifQuest"), T("notifNoQuest") .. tostring(lvl)) task.wait(2) continue end
+			local currentSea = getCurrentSea()
+			local q = getQuestForCurrentSea(lvl)
+			if not q then
+				State.currentHoverMob = nil
+				showNotification(T("notifQuest"), "Квест для текущего моря не найден: Sea " .. tostring(currentSea) .. ", Level " .. tostring(lvl))
+				task.wait(2)
+				continue
+			end
 
-			-- If we are physically in Submerged Island but the selected quest is elsewhere,
-			-- force a full character reset before doing anything with that quest.
+
 			local currentChar = player.Character
 			local submergedHrp = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
 			local currentPos = submergedHrp and submergedHrp.Position
-			-- Submerged Island uses the 61k X-coordinate region; altitude is not reliable.
-			-- Anchor taken from the player's confirmed in-world position: 61163.67, 1819.42.
+
+
 			local function isSubmergedPosition(pos)
 				if not pos then return false end
 				local dx = pos.X - 61163.67
@@ -1649,9 +1946,7 @@ local function startQuestFarm()
 				continue
 			end
 
-			-- SkyExp1 Stage 2 находится на верхнем небесном острове.
-			-- Если мы ещё на нижнем острове, подлетаем к точке запуска Light Z,
-			-- экипируем Light и нажимаем Z, затем ждём подтверждения перехода.
+
 			if q.Name == "SkyExp1Quest" and q.Stage == 2 then
 				local skyHrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				if not skyHrp or skyHrp.Position.Y < 4000 then
@@ -1712,7 +2007,7 @@ local function startQuestFarm()
 				end
 			end
 
-			-- Fishman Island is reached through the entrance near the starting area.
+
 			if q.Name == "FishmanQuest" then
 				local fishmanHrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				if not fishmanHrp or fishmanHrp.Position.X < 50000 then
@@ -1739,7 +2034,7 @@ local function startQuestFarm()
 				end
 				fishmanTravelActive = true
 			elseif fishmanTravelActive then
-				-- Return to the normal world after both Fishman level ranges are complete.
+
 				fishmanTravelActive = false
 				local resetHumanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 				if resetHumanoid then resetHumanoid.Health = 0 end
@@ -1861,13 +2156,310 @@ local function startQuestFarm()
 		end
 	end)
 end
-local function stopQuestFarm()
+function stopQuestFarm()
 	SessionIds.quest += 1
 	State.isQuestFarming = false State.currentQuestTarget = nil State.currentHoverMob = nil stopFlight() updateNoclipState() disableShiftLockIfIdle()
 	showNotification(T("notifSystem"), T("notifQuestStop"))
 end
 
-local function startMaterialsFarm(matType)
+local SECOND_SEA_NPC = Vector3.new(4875.629, 9.224, 715.182)
+local SECOND_SEA_DOOR = Vector3.new(1293.21, 24.00, -1361.13)
+
+function clickScreenTopLeft()
+	if not VirtualInputManager then return false end
+	local ok = pcall(function()
+		VirtualInputManager:SendMouseButtonEvent(1, 1, 0, true, game, 0)
+		task.wait(0.05)
+		VirtualInputManager:SendMouseButtonEvent(1, 1, 0, false, game, 0)
+	end)
+	return ok
+end
+
+function openMilitaryDetectiveDialogue()
+	local npcFolder = Workspace:FindFirstChild("NPCs")
+	local npc = npcFolder and npcFolder:FindFirstChild("Military Detective", true)
+	local prompt = npc and npc:FindFirstChildWhichIsA("ProximityPrompt", true)
+	if prompt and fireproximityprompt then
+		pcall(function() fireproximityprompt(prompt) end)
+	else
+		pcall(function()
+			VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.E, false, game)
+			task.wait(0.08)
+			VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.E, false, game)
+		end)
+	end
+	task.wait(0.35)
+end
+
+function fireMilitaryDetectiveTalk()
+	local deadline = tick() + 8
+	local button
+	repeat
+		local pg = player:FindFirstChild("PlayerGui")
+		local dialogue = pg and pg:FindFirstChild("DialogueGui")
+		local window = dialogue and dialogue:FindFirstChild("DialogueWindow")
+		local options = window and window:FindFirstChild("OptionsList")
+		local scroller = options and options:FindFirstChild("Scroller")
+		local option = scroller and scroller:FindFirstChild("Option1")
+		button = option and option:FindFirstChild("Button")
+		if button and button:IsA("GuiButton") and button.Visible and button.Interactable then break end
+		task.wait(0.15)
+	until tick() >= deadline
+	if not (button and button:IsA("GuiButton") and button.Visible and button.Interactable) then return false end
+
+	local activated = pcall(function() button:Activate() end)
+	if activated then
+		task.wait(0.35)
+		return true
+	end
+
+	local signalFired = false
+	if type(firesignal) == "function" then
+		local ok = pcall(firesignal, button.Activated)
+		if ok then signalFired = true end
+		if not signalFired then
+			ok = pcall(firesignal, button.MouseButton1Click)
+			if ok then signalFired = true end
+		end
+	end
+	if signalFired then
+		task.wait(0.35)
+		return true
+	end
+
+	if type(getconnections) == "function" then
+		local ok, connections = pcall(getconnections, button.Activated)
+		if ok and type(connections) == "table" then
+			for _, connection in ipairs(connections) do
+				local fireMethod
+				local functionValue
+				pcall(function() fireMethod = connection.Fire end)
+				pcall(function() functionValue = connection.Function end)
+				if type(fireMethod) == "function" then
+					local fired = pcall(fireMethod, connection)
+					if fired then
+						task.wait(0.35)
+						return true
+					end
+				elseif type(functionValue) == "function" then
+					local fired = pcall(functionValue)
+					if fired then
+						task.wait(0.35)
+						return true
+					end
+				end
+			end
+		end
+	end
+
+	local clicked = pcall(function()
+		local pos = button.AbsolutePosition
+		local size = button.AbsoluteSize
+		local x = math.floor(pos.X + size.X / 2)
+		local y = math.floor(pos.Y + size.Y / 2)
+		VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 0)
+		task.wait(0.06)
+		VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 0)
+	end)
+	if clicked then
+		task.wait(0.35)
+		return true
+	end
+	return false
+end
+
+function equipSecondSeaKey()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local backpack = player:FindFirstChild("Backpack")
+	if not (hum and backpack) then return false end
+	local keyTool
+	for _, container in ipairs({char, backpack}) do
+		if container then
+			for _, item in ipairs(container:GetChildren()) do
+				if item:IsA("Tool") and item.Name:lower():find("key", 1, true) then keyTool = item break end
+			end
+		end
+		if keyTool then break end
+	end
+	if not keyTool then return false end
+	if keyTool.Parent ~= char then
+		local ok = pcall(function() hum:EquipTool(keyTool) end)
+		if not ok then return false end
+	end
+	return true
+end
+
+function findIceAdmiral()
+	local enemies = Workspace:FindFirstChild("Enemies")
+	if not enemies then return nil end
+	for _, mob in ipairs(enemies:GetChildren()) do
+		if mob.Name:lower():find("ice admiral", 1, true) then
+			local hum = mob:FindFirstChildOfClass("Humanoid")
+			local root = mob:FindFirstChild("HumanoidRootPart")
+			if hum and root and hum.Health > 0 then return mob end
+		end
+	end
+	return nil
+end
+
+function fightIceAdmiral(checkFn)
+	local boss = findIceAdmiral()
+	while checkFn() and not boss do
+		task.wait(0.5)
+		boss = findIceAdmiral()
+	end
+	if not boss or not checkFn() then return false end
+
+	local nextAttackAt = 0
+	while checkFn() and boss.Parent do
+		local hum = boss:FindFirstChildOfClass("Humanoid")
+		local root = boss:FindFirstChild("HumanoidRootPart")
+		if not hum or hum.Health <= 0 then return true end
+		if not root then task.wait(0.2) continue end
+
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if not hrp then task.wait(0.2) continue end
+		flyToTarget(boss, 15, true)
+
+		-- Используем только выбранное основное оружие; навыки не запускаем,
+		-- чтобы не переключаться на другие категории и не цеплять игроков.
+		if tick() >= nextAttackAt then
+			performCategoryAttack(State.mainWeapon, boss, false, true, false)
+			nextAttackAt = tick() + 0.18
+		end
+		task.wait(0.05)
+	end
+	return checkFn() and (not boss.Parent or (boss:FindFirstChildOfClass("Humanoid") and boss.Humanoid.Health <= 0))
+end
+
+function clickExactlyDialogueOption()
+	local pg = player:FindFirstChild("PlayerGui")
+	if not pg then return false end
+	for _, obj in ipairs(pg:GetDescendants()) do
+		if obj:IsA("GuiButton") and obj.Visible and obj.Interactable then
+			local label = obj:IsA("TextButton") and obj.Text or ""
+			if label == "" then
+				local textObj = obj:FindFirstChildWhichIsA("TextLabel", true)
+				label = textObj and textObj.Text or ""
+			end
+			if label:lower():find("exactly", 1, true) then
+				return pcall(function() obj:Activate() end)
+			end
+		end
+	end
+	return false
+end
+
+function completeIceAdmiralDialogue(checkFn)
+	if not checkFn() then return false end
+	if not clickExactlyDialogueOption() then
+		showNotification(T("notifError"), "Не удалось найти кнопку Exactly у Ice Admiral.")
+		return false
+	end
+	task.wait(2)
+	for i = 1, 17 do
+		if not checkFn() then return false end
+		clickScreenTopLeft()
+		if i < 17 then task.wait(2) end
+	end
+	return checkFn()
+end
+
+function clickSea2Button(checkFn)
+	local deadline = tick() + 20
+	while (not checkFn or checkFn()) and tick() < deadline do
+		local pg = player:FindFirstChild("PlayerGui")
+		if pg then
+			for _, obj in ipairs(pg:GetDescendants()) do
+				if obj:IsA("GuiButton") and obj.Visible and obj.Interactable then
+					local label = obj:IsA("TextButton") and obj.Text or ""
+					if label == "" then
+						local textObj = obj:FindFirstChildWhichIsA("TextLabel", true)
+						label = textObj and textObj.Text or ""
+					end
+					if label:lower():gsub("%s+", "") == "sea2" then
+						local ok = pcall(function() obj:Activate() end)
+						if ok then return true end
+					end
+				end
+			end
+		end
+		task.wait(0.25)
+	end
+	return false
+end
+
+function runSecondSeaStep(step)
+	if State.secondSeaTransitionActive or getCurrentSea() ~= 1 then return end
+	if step ~= "npc" and step ~= "door" and (getPlayerLevel() or 0) < 700 then
+		showNotification(T("notifError"), "Для перехода во Второе море нужен 700 уровень.")
+		return
+	end
+	State.secondSeaTransitionActive = true
+	State.secondSeaResumeQuestFarm = State.isQuestFarming or State.secondSeaResumeQuestFarm
+	if State.isQuestFarming then stopQuestFarm() end
+	task.spawn(function()
+		local function active() return State.secondSeaTransitionActive and getCurrentSea() == 1 end
+		local function finish()
+			State.secondSeaTransitionActive = false
+			updateNoclipState()
+			if State.secondSeaResumeQuestFarm and getCurrentSea() == 1 then
+				State.secondSeaResumeQuestFarm = false
+				task.wait(1)
+				startQuestFarm()
+			end
+		end
+		local ok = false
+
+		if step == "npc" then
+			ok = flyToSync(SECOND_SEA_NPC, active, 0)
+			if ok then showNotification(T("notifQuest"), "Вы вернулись к Military Detective.") end
+		elseif step == "door" then
+			showNotification(T("notifQuest"), "Разговор с капитаном и ключ больше не нужны. Для перехода используйте этап «Убить босса» или «Начать с начала».")
+			ok = true
+		elseif step == "start" or step == "boss" then
+			if flyToSync(SECOND_SEA_DOOR, active, 0) then
+				showNotification(T("notifQuest"), "Ищу Ice Admiral. Атакую только основным оружием.")
+				if fightIceAdmiral(active) and active() then
+					showNotification(T("notifQuest"), "Ice Admiral побеждён. Завершаю диалог.")
+					if completeIceAdmiralDialogue(active) and active() then
+						showNotification(T("notifQuest"), "Ищу кнопку Sea 2 в игровом меню...")
+						ok = clickSea2Button(active)
+						if ok then
+							showNotification(T("notifQuest"), "Нажал Sea 2. Ожидаю телепортацию...")
+							local deadline = tick() + 30
+							while State.secondSeaTransitionActive and tick() < deadline and getCurrentSea() == 1 do
+								task.wait(0.25)
+							end
+							ok = getCurrentSea() == 2
+						else
+							showNotification(T("notifError"), "Не нашёл активную кнопку Sea 2. Открой Server Browser и повтори этап.")
+						end
+					end
+				end
+			end
+		end
+
+		if not ok and active() then
+			showNotification(T("notifError"), "Этап не удалось завершить. Можно запустить его повторно.")
+		elseif ok and getCurrentSea() == 2 then
+			showNotification(T("notifQuest"), "Успешно перешли во Второе море!")
+		end
+		finish()
+	end)
+end
+
+function runSecondSeaTransition()
+	if State.secondSeaTransitionActive or State.secondSeaTransitionAttempted or not State.autoSecondSeaEnabled or getCurrentSea() ~= 1 then return end
+	local level = getPlayerLevel()
+	if not level or level < 700 then return end
+	State.secondSeaTransitionAttempted = true
+	runSecondSeaStep("start")
+end
+
+function startMaterialsFarm(matType)
 	local md = MATERIALS[matType] if not md then return end
 	SessionIds.material += 1
 	local myId = SessionIds.material
@@ -1911,10 +2503,10 @@ local function startMaterialsFarm(matType)
 		end
 	end)
 end
-local function stopMaterialsFarm() SessionIds.material += 1 State.isMaterialFarming = false State.currentHoverMob=nil stopFlight() updateNoclipState() disableShiftLockIfIdle() showNotification(T("notifSystem"), T("notifMatStop")) end
+function stopMaterialsFarm() SessionIds.material += 1 State.isMaterialFarming = false State.currentHoverMob=nil stopFlight() updateNoclipState() disableShiftLockIfIdle() showNotification(T("notifSystem"), T("notifMatStop")) end
 
--- === АВТО BONES + SOUL REAPER ===
-local function findHallowEssence()
+
+function findHallowEssence()
 	for _, container in ipairs({player.Character, player:FindFirstChild("Backpack")}) do
 		if container then
 			for _, item in ipairs(container:GetChildren()) do
@@ -1928,7 +2520,7 @@ local function findHallowEssence()
 	return nil
 end
 
-local function startBonesFarm()
+function startBonesFarm()
 	if State.isBonesFarming then return end
 	SessionIds.bones += 1
 	local myId = SessionIds.bones
@@ -2014,15 +2606,14 @@ local function startBonesFarm()
 		end
 	end)
 end
-local function stopBonesFarm()
+function stopBonesFarm()
 	SessionIds.bones += 1
 	State.isBonesFarming = false State.currentHoverMob = nil stopFlight() updateNoclipState() disableShiftLockIfIdle()
 	showNotification(T("notifSystem"), T("notifBonesStop"))
 end
 
 
--- === SHOP: BONES RANDOM SURPRISE ===
-local function startBonesRolling()
+function startBonesRolling()
 	if State.isBonesRolling then return end
 	SessionIds.bonesShop += 1
 	local myId = SessionIds.bonesShop
@@ -2045,13 +2636,13 @@ local function startBonesRolling()
 	end)
 end
 
-local function stopBonesRolling()
+function stopBonesRolling()
 	SessionIds.bonesShop += 1
 	State.isBonesRolling = false
 end
 
--- === SHOP: FRUIT ATTRACTION ===
-local function findDroppedFruits()
+
+function findDroppedFruits()
 	local fruits = {}
 	for _, obj in ipairs(Workspace:GetDescendants()) do
 		if obj:IsA("Tool") and obj.Name:lower():find("fruit", 1, true) then
@@ -2069,7 +2660,7 @@ local function findDroppedFruits()
 	return fruits
 end
 
-local function startFruitPulling()
+function startFruitPulling()
 	if State.isFruitPulling then return end
 	SessionIds.fruitPull += 1
 	local myId = SessionIds.fruitPull
@@ -2103,12 +2694,12 @@ local function startFruitPulling()
 	end)
 end
 
-local function stopFruitPulling()
+function stopFruitPulling()
 	SessionIds.fruitPull += 1
 	State.isFruitPulling = false
 end
 
--- === CHRISTMAS GIFT FARM ===
+
 local CHRISTMAS_NPC_NAMES = {
 	["Snowman"] = true,
 	["Sweet Thief"] = true,
@@ -2121,7 +2712,7 @@ local christmasSeenMobs = {}
 local christmasQueuedMobs = {}
 local christmasMobQueue = {}
 
-local function getChristmasGiftParts()
+function getChristmasGiftParts()
 	local gifts = {}
 	local folder = Workspace:FindFirstChild("ChristmasGiftBoxes")
 	if not folder then return gifts end
@@ -2133,7 +2724,7 @@ local function getChristmasGiftParts()
 	return gifts
 end
 
-local function getNearestChristmasGift()
+function getNearestChristmasGift()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return nil end
 	local nearest, bestDistance = nil, math.huge
@@ -2146,7 +2737,7 @@ local function getNearestChristmasGift()
 	return nearest
 end
 
-local function getChristmasMobParts(model)
+function getChristmasMobParts(model)
 	if not model or not model:IsA("Model") then return nil, nil end
 	local hum = model:FindFirstChildWhichIsA("Humanoid", true)
 	local root = model:FindFirstChild("HumanoidRootPart", true)
@@ -2154,7 +2745,7 @@ local function getChristmasMobParts(model)
 	return nil, nil
 end
 
-local function queueChristmasMob(model)
+function queueChristmasMob(model)
 	if not model or christmasSeenMobs[model] or christmasQueuedMobs[model] or not CHRISTMAS_NPC_NAMES[model.Name] then return end
 	local hum = getChristmasMobParts(model)
 	if not hum then return end
@@ -2163,7 +2754,7 @@ local function queueChristmasMob(model)
 	table.insert(christmasMobQueue, model)
 end
 
-local function findChristmasMobFromObject(obj)
+function findChristmasMobFromObject(obj)
 	local current = obj
 	while current and current ~= Workspace do
 		if current:IsA("Model") and CHRISTMAS_NPC_NAMES[current.Name] then
@@ -2175,7 +2766,7 @@ local function findChristmasMobFromObject(obj)
 	return nil
 end
 
-local function aimAndClickChristmasGift(gift, runId)
+function aimAndClickChristmasGift(gift, runId)
 	if not (State.isChristmasGiftFarming and SessionIds.christmasGift == runId and gift and gift.Parent) then return end
 	local camera = Workspace.CurrentCamera
 	if not camera then return end
@@ -2189,7 +2780,7 @@ local function aimAndClickChristmasGift(gift, runId)
 	end)
 end
 
-local function attackChristmasGift(gift, runId)
+function attackChristmasGift(gift, runId)
 	for hit = 1, CHRISTMAS_GIFT_HITS do
 		if not (State.isChristmasGiftFarming and SessionIds.christmasGift == runId and gift and gift.Parent) then return end
 		aimAndClickChristmasGift(gift, runId)
@@ -2197,7 +2788,7 @@ local function attackChristmasGift(gift, runId)
 	end
 end
 
-local function processChristmasMobQueue(runId)
+function processChristmasMobQueue(runId)
 	while State.isChristmasGiftFarming and SessionIds.christmasGift == runId and #christmasMobQueue > 0 do
 		local mob = table.remove(christmasMobQueue, 1)
 		christmasQueuedMobs[mob] = nil
@@ -2230,7 +2821,7 @@ local function processChristmasMobQueue(runId)
 	end
 end
 
-local function startChristmasGiftFarm()
+function startChristmasGiftFarm()
 	if State.isChristmasGiftFarming then return end
 	SessionIds.christmasGift = (SessionIds.christmasGift or 0) + 1
 	local runId = SessionIds.christmasGift
@@ -2271,7 +2862,7 @@ local function startChristmasGiftFarm()
 	end)
 end
 
-local function stopChristmasGiftFarm()
+function stopChristmasGiftFarm()
 	SessionIds.christmasGift = (SessionIds.christmasGift or 0) + 1
 	State.isChristmasGiftFarming = false
 	table.clear(christmasMobQueue)
@@ -2280,13 +2871,13 @@ local function stopChristmasGiftFarm()
 	disableShiftLockIfIdle()
 end
 
--- === ФАРМ CAKE PRINCE / DOUGH KING ===
-local function setCakeStatus(txt)
+
+function setCakeStatus(txt)
 	State.cakeStatusText = txt
 	if UIRefs.cakeStatusLbl and UIRefs.cakeStatusLbl.Parent then UIRefs.cakeStatusLbl.Text = txt end
 end
 
-local function refreshCakeCountOnce()
+function refreshCakeCountOnce()
 	local ok, res = pcall(function() return ReplicatedStorage.Remotes.CommF_:InvokeServer("CakePrinceSpawner") end)
 	if ok and res ~= nil then
 		if type(res) == "number" then
@@ -2307,7 +2898,7 @@ local function refreshCakeCountOnce()
 	return nil, nil
 end
 
-local function findCakePortalParts()
+function findCakePortalParts()
 	local found = {}
 	local ok, parts = pcall(function() return Workspace:GetPartBoundsInRadius(POS.CAKE_PORTAL, 85) end)
 	if ok and type(parts) == "table" then
@@ -2324,7 +2915,7 @@ local function findCakePortalParts()
 	return found
 end
 
-local function enterCakePortal(checkFn)
+function enterCakePortal(checkFn)
 	local portalParts = findCakePortalParts()
 	local targetPos = (#portalParts > 0 and portalParts[1].Position) or POS.CAKE_PORTAL
 	if not flyToSync(targetPos, checkFn, 0) then return end
@@ -2359,7 +2950,7 @@ local function enterCakePortal(checkFn)
 	end
 end
 
-local function startCakeFarm()
+function startCakeFarm()
 	if State.isCakeFarming then return end
 	SessionIds.cake += 1
 	local myId = SessionIds.cake
@@ -2441,14 +3032,14 @@ local function startCakeFarm()
 		end
 	end)
 end
-local function stopCakeFarm()
+function stopCakeFarm()
 	SessionIds.cake += 1
 	State.isCakeFarming = false State.cakeRemaining = nil State.currentHoverMob = nil stopFlight() updateNoclipState() disableShiftLockIfIdle()
 	showNotification(T("notifSystem"), T("notifCakeStop"))
 end
 
--- === АВТО РЕЙДЫ ===
-local function isRaidActiveUI()
+
+function isRaidActiveUI()
 	local active = false
 	pcall(function()
 		local main = player.PlayerGui:FindFirstChild("Main")
@@ -2462,7 +3053,7 @@ local function isRaidActiveUI()
 	return active
 end
 
-local function isVisibleInTree(obj, stopAt)
+function isVisibleInTree(obj, stopAt)
 	local cur = obj
 	while cur and cur ~= stopAt do
 		if cur:IsA("GuiObject") and not cur.Visible then return false end
@@ -2471,14 +3062,14 @@ local function isVisibleInTree(obj, stopAt)
 	return true
 end
 
-local function getIslandCenter(isl)
+function getIslandCenter(isl)
 	if isl:FindFirstChild("Model") and isl.Model:IsA("Model") and isl.Model.PrimaryPart then return isl.Model.PrimaryPart.Position
 	elseif isl:IsA("Model") and isl.PrimaryPart then return isl.PrimaryPart.Position end
 	for _, o in ipairs(isl:GetDescendants()) do if o:IsA("BasePart") then return o.Position end end
 	return nil
 end
 
-local function hasMobsNearPos(pos, radius)
+function hasMobsNearPos(pos, radius)
 	local enemies = Workspace:FindFirstChild("Enemies")
 	if not (enemies and pos) then return false end
 	for _, e in ipairs(enemies:GetChildren()) do
@@ -2489,7 +3080,7 @@ local function hasMobsNearPos(pos, radius)
 	return false
 end
 
-local function getNearbyRaidIslands(refPos)
+function getNearbyRaidIslands(refPos)
 	local rm = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("RaidMap")
 	if not (rm and refPos) then return {} end
 	local list = {}
@@ -2504,7 +3095,7 @@ local function getNearbyRaidIslands(refPos)
 	return list
 end
 
-local function findMicrochip(unequipIfHeld)
+function findMicrochip(unequipIfHeld)
 	local char, bp = player.Character, player:FindFirstChild("Backpack")
 	local found = nil
 	for _, container in ipairs({char, bp}) do
@@ -2523,7 +3114,7 @@ local function findMicrochip(unequipIfHeld)
 	return found
 end
 
-local function findCommonFruitInInventory()
+function findCommonFruitInInventory()
 	for _, container in ipairs({player:FindFirstChild("Backpack"), player.Character}) do
 		if container then
 			for _, item in ipairs(container:GetChildren()) do
@@ -2540,7 +3131,7 @@ local function findCommonFruitInInventory()
 	return nil
 end
 
-local function ensureRaidChip(checkFn)
+function ensureRaidChip(checkFn)
 	if findMicrochip(true) then return true end
 	local theme = State.selectedRaidTheme
 	if not theme then return false end
@@ -2578,7 +3169,7 @@ local function ensureRaidChip(checkFn)
 	return false
 end
 
-local function physicalClickPart(part)
+function physicalClickPart(part)
 	local cam = Workspace.CurrentCamera
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not (cam and part and hrp) then return end
@@ -2612,7 +3203,7 @@ local function physicalClickPart(part)
 	if UIRefs.minFrame and UIRefs.minFrame.Parent then UIRefs.minFrame.Visible = wasMinVis end
 end
 
-local function clickRaidStartButton(checkFn)
+function clickRaidStartButton(checkFn)
 	if not findMicrochip(true) then return false end
 	task.spawn(function() pcall(function() player:RequestStreamAroundAsync(POS.BOAT_CASTLE) end) end)
 	local bc = Workspace:FindFirstChild("Map") and Workspace.Map:FindFirstChild("Boat Castle")
@@ -2671,7 +3262,7 @@ local function clickRaidStartButton(checkFn)
 	return false
 end
 
-local function startAutoRaid()
+function startAutoRaid()
 	if State.isAutoRaiding then return end
 	if not State.selectedRaidTheme then showNotification(T("notifError"), T("noRaidSelected")) return end
 	SessionIds.raid += 1
@@ -2820,9 +3411,9 @@ local function startAutoRaid()
 		if SessionIds.raid == myId then stopRaidHover() updateNoclipState() end
 	end)
 end
-local function stopAutoRaid() SessionIds.raid += 1 State.isAutoRaiding = false stopFlight() stopRaidHover() updateNoclipState() showNotification(T("notifSystem"), T("notifRaidStop")) end
+function stopAutoRaid() SessionIds.raid += 1 State.isAutoRaiding = false stopFlight() stopRaidHover() updateNoclipState() showNotification(T("notifSystem"), T("notifRaidStop")) end
 
--- === АВТО РЫБАЛКА ===
+
 local FISHING_CFG = {
 	AUTO_CAST = true,
 	AUTO_TURN_TO_WATER = true,
@@ -2847,13 +3438,13 @@ local FishState = {
 	castStartTime = 0, postCatchTime = 0, lastBiteClick = 0, conns = {}, charHooked = nil
 }
 
-local function setFishStatus(txt, keepNil)
+function setFishStatus(txt, keepNil)
 	State.fishStatusText = keepNil and nil or txt
 	if UIRefs.fishStatusLbl and UIRefs.fishStatusLbl.Parent then UIRefs.fishStatusLbl.Text = txt end
 	if UIRefs.fishHudLbl and UIRefs.fishHudLbl.Parent then UIRefs.fishHudLbl.Text = txt end
 end
 
-local function ensureFishHud(visible)
+function ensureFishHud(visible)
 	local pGui = player:FindFirstChild("PlayerGui")
 	if not pGui then return end
 	local old = pGui:FindFirstChild("PidromaniaFishStatus")
@@ -2888,7 +3479,7 @@ local function ensureFishHud(visible)
 	}, box)
 end
 
-local function isFishingRodTool(tool)
+function isFishingRodTool(tool)
 	if not (tool and tool:IsA("Tool")) then return false end
 	if tool:GetAttribute("InventoryCategory") == "Rod" then return true end
 	if tool:GetAttribute("JobId") == "Fishing" then return true end
@@ -2896,14 +3487,14 @@ local function isFishingRodTool(tool)
 	return false
 end
 
-local function findFishingRod()
+function findFishingRod()
 	local char, bp = player.Character, player:FindFirstChild("Backpack")
 	if char then for _, item in ipairs(char:GetChildren()) do if isFishingRodTool(item) then return item, true end end end
 	if bp then for _, item in ipairs(bp:GetChildren()) do if isFishingRodTool(item) then return item, false end end end
 	return nil, false
 end
 
-local function ensureFishingRodEquipped()
+function ensureFishingRodEquipped()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (char and hum and hum.Health > 0) then return nil end
@@ -2914,15 +3505,15 @@ local function ensureFishingRodEquipped()
 	return rod
 end
 
--- Автоматическое получение Basic Bait: сначала LoadItem, затем Check/Craft.
+
 local FISH_BAIT_NAME = "Basic Bait"
-local function getFishingRemoteFunction(remoteName)
+function getFishingRemoteFunction(remoteName)
 	local modules = ReplicatedStorage:FindFirstChild("Modules")
 	local net = modules and modules:FindFirstChild("Net")
 	return net and net:FindFirstChild(remoteName)
 end
 
-local function loadBasicBait()
+function loadBasicBait()
 	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 	local commF = remotes and remotes:FindFirstChild("CommF_")
 	if not (commF and commF:IsA("RemoteFunction")) then return false end
@@ -2932,7 +3523,7 @@ local function loadBasicBait()
 	return ok and result ~= false
 end
 
-local function ensureFishBait()
+function ensureFishBait()
 	if loadBasicBait() then return true end
 	setFishStatus("Создание Basic Bait...")
 	local craft = getFishingRemoteFunction("RF/Craft")
@@ -2969,7 +3560,7 @@ local function ensureFishBait()
 	return equipped
 end
 
-local function faceFishCharacterTo(targetPosition)
+function faceFishCharacterTo(targetPosition)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -2983,11 +3574,11 @@ local function faceFishCharacterTo(targetPosition)
 	return true
 end
 
-local function enforceFishFacing()
+function enforceFishFacing()
 	if FishState.facingTarget then faceFishCharacterTo(FishState.facingTarget) end
 end
 
-local function restoreFishCamera()
+function restoreFishCamera()
 	local cam = Workspace.CurrentCamera
 	if cam and FishState.savedCameraType then cam.CameraType = FishState.savedCameraType FishState.savedCameraType = nil end
 	local char = player.Character
@@ -2996,13 +3587,13 @@ local function restoreFishCamera()
 	FishState.savedAutoRotate, FishState.facingTarget = nil, nil
 end
 
-local function setFishHold(hold)
+function setFishHold(hold)
 	if FishState.isHolding == hold then return end
 	FishState.isHolding = hold
 	VirtualInputManager:SendMouseButtonEvent(FISHING_CFG.CLICK_X, FISHING_CFG.CLICK_Y, 0, hold, game, 0)
 end
 
-local function releaseAllFishMouse()
+function releaseAllFishMouse()
 	setFishHold(false)
 	if FishState.activeCastX and FishState.activeCastY then
 		VirtualInputManager:SendMouseButtonEvent(FishState.activeCastX, FishState.activeCastY, 0, false, game, 0)
@@ -3011,7 +3602,7 @@ local function releaseAllFishMouse()
 	restoreFishCamera()
 end
 
-local function getReelingUI()
+function getReelingUI()
 	local pGui = player:FindFirstChild("PlayerGui")
 	local screenGui = pGui and pGui:FindFirstChild("Fishing_Reeling")
 	if not screenGui or not screenGui.Enabled then return nil end
@@ -3024,7 +3615,7 @@ local function getReelingUI()
 	return nil
 end
 
-local function isCatchDialogueOpen()
+function isCatchDialogueOpen()
 	local pGui = player:FindFirstChild("PlayerGui")
 	local dGui = pGui and pGui:FindFirstChild("DialogueGui")
 	local dWin = dGui and dGui:FindFirstChild("DialogueWindow")
@@ -3032,7 +3623,7 @@ local function isCatchDialogueOpen()
 	return (dGui and dGui.Enabled and dWin and dWin.Visible and title and title.Text == player.Name) == true
 end
 
-local function findLearnButton()
+function findLearnButton()
 	local pGui = player:FindFirstChild("PlayerGui")
 	if not pGui then return nil, nil end
 	for _, gui in ipairs(pGui:GetChildren()) do
@@ -3049,7 +3640,7 @@ local function findLearnButton()
 	return nil, nil
 end
 
-local function getCastFillFrame()
+function getCastFillFrame()
 	local char = player.Character
 	local castFolder = char and char:FindFirstChild("Fishing_Cast Meter")
 	local castMeter = castFolder and castFolder:FindFirstChild("CastMeter")
@@ -3057,7 +3648,7 @@ local function getCastFillFrame()
 	return castMeter, (bar and bar:FindFirstChild("Frame"))
 end
 
-local function isWaterHit(hit, hrpY)
+function isWaterHit(hit, hrpY)
 	if not hit then return false end
 	if hrpY and hit.Position.Y > hrpY + 2 then return false end
 	if hit.Material == Enum.Material.Ice or hit.Material == Enum.Material.Snow or hit.Material == Enum.Material.Glacier then return false end
@@ -3071,7 +3662,7 @@ local function isWaterHit(hit, hrpY)
 	return (not inst.CanCollide and c.B > c.R + 0.12 and c.B >= c.G * 0.88)
 end
 
-local function findNearestWaterAndTurn()
+function findNearestWaterAndTurn()
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	local camera = Workspace.CurrentCamera
@@ -3130,7 +3721,7 @@ local function findNearestWaterAndTurn()
 	return math.clamp(screenPosition.X, minX, maxX), math.clamp(screenPosition.Y, minY, maxY)
 end
 
-local function hookFishCharacter(char, myId)
+function hookFishCharacter(char, myId)
 	if not char or FishState.charHooked == char then return end
 	FishState.charHooked = char
 	local conn = char.DescendantAdded:Connect(function(obj)
@@ -3154,7 +3745,7 @@ local function hookFishCharacter(char, myId)
 	table.insert(FishState.conns, conn)
 end
 
-local function stopFishFarm()
+function stopFishFarm()
 	SessionIds.fish += 1
 	State.isFishing = false
 	FishState.isCasting = false FishState.isWaitingBite = false FishState.isHooking = false FishState.waitingPostCatch = false
@@ -3168,7 +3759,7 @@ local function stopFishFarm()
 	showNotification(T("notifSystem"), T("fishStop"))
 end
 
-local function startFishFarm()
+function startFishFarm()
 	if State.isFishing then return end
 	SessionIds.fish += 1
 	local myId = SessionIds.fish
@@ -3333,8 +3924,8 @@ local function startFishFarm()
 	end)
 end
 
--- === PVP / AIM / STICK ===
-local function getNearestPlayer(maxRadius)
+
+function getNearestPlayer(maxRadius)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return nil, math.huge end
 	local nearest, minDist = nil, math.huge
@@ -3350,7 +3941,7 @@ local function getNearestPlayer(maxRadius)
 	return nearest, minDist
 end
 
-local function getNearestEnemyPlayerObj(maxRadius)
+function getNearestEnemyPlayerObj(maxRadius)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then return nil, math.huge end
 	local nearestPlr, minDist = nil, math.huge
@@ -3368,7 +3959,7 @@ local function getNearestEnemyPlayerObj(maxRadius)
 	return nearestPlr, minDist
 end
 
-local function startAimbot()
+function startAimbot()
 	if State.aimbotActive then return end
 	State.aimbotActive = true
 	Connections.aimbot = RunService.Heartbeat:Connect(function()
@@ -3376,9 +3967,9 @@ local function startAimbot()
 		if p and p:FindFirstChild("HumanoidRootPart") and cam and head then cam.CFrame = CFrame.lookAt(head.Position, p.HumanoidRootPart.Position) end
 	end)
 end
-local function stopAimbot() if Connections.aimbot then Connections.aimbot:Disconnect() Connections.aimbot=nil end State.aimbotActive=false end
+function stopAimbot() if Connections.aimbot then Connections.aimbot:Disconnect() Connections.aimbot=nil end State.aimbotActive=false end
 
-local function startStickToPlayer()
+function startStickToPlayer()
 	if State.stickToPlayerActive then return end
 	State.stickToPlayerActive = true
 	Connections.stick = RunService.Heartbeat:Connect(function()
@@ -3388,9 +3979,9 @@ local function startStickToPlayer()
 		end
 	end)
 end
-local function stopStickToPlayer() if Connections.stick then Connections.stick:Disconnect() Connections.stick=nil end State.stickToPlayerActive=false end
+function stopStickToPlayer() if Connections.stick then Connections.stick:Disconnect() Connections.stick=nil end State.stickToPlayerActive=false end
 
-local function restoreSavedTasksAfterPvp(snap)
+function restoreSavedTasksAfterPvp(snap)
 	if not snap then return end
 	task.spawn(function()
 		while not isMyCharAlive() do task.wait(0.25) end
@@ -3412,7 +4003,7 @@ local function restoreSavedTasksAfterPvp(snap)
 	end)
 end
 
-local function exitPvpDefense()
+function exitPvpDefense()
 	if not PvpState.active then return end
 	PvpState.active = false PvpState.target = nil
 	if Connections.pvpLoop then Connections.pvpLoop:Disconnect() Connections.pvpLoop = nil end
@@ -3430,7 +4021,7 @@ local function exitPvpDefense()
 	restoreSavedTasksAfterPvp(snap)
 end
 
-local function enterPvpDefense(attackerPlayer)
+function enterPvpDefense(attackerPlayer)
 	if not attackerPlayer or PvpState.active then
 		if PvpState.active and attackerPlayer then PvpState.target = attackerPlayer PvpState.lastHitTime = tick() end
 		return
@@ -3460,7 +4051,11 @@ local function enterPvpDefense(attackerPlayer)
 	setNoclip(true) State.playerAttackEnabled = true
 	showNotification(T("notifPvp"), T("notifPvpAtk") .. attackerPlayer.DisplayName)
 
-	local lastM1 = 0
+	local pvpCategories = {"Melee", "Blox Fruit", "Sword", "Gun"}
+	local pvpCategoryIndex = 1
+	local currentPvpCategory = pvpCategories[pvpCategoryIndex]
+	local lastCategorySwitch = tick()
+	local lastCategoryAttack = 0
 	Connections.pvpLoop = RunService.Heartbeat:Connect(function()
 		if not State.autoPvpEnabled then exitPvpDefense() return end
 		local att = PvpState.target
@@ -3489,20 +4084,22 @@ local function enterPvpDefense(attackerPlayer)
 			end
 		end
 
-		local sword = equipCategory("Sword")
-		if tick() - lastM1 >= 0.1 then lastM1 = tick() attackTarget(attChar) end
-
-		if sword and not State.isPressingSkill and (tick() - State.lastEquipTime >= 0.2) and (tick() - State.lastSkillCast >= 0.55) then
-			local nextKey = (PvpState.lastSkillKey == "Z") and "X" or "Z"
-			if isSkillOnCooldown(sword, nextKey) and not isSkillOnCooldown(sword, PvpState.lastSkillKey) then nextKey = PvpState.lastSkillKey end
-			PvpState.lastSkillKey = nextKey
-			State.lastSkillCast = tick() State.isPressingSkill = true
-			task.spawn(function() pcall(sendSkillKey, nextKey, sword, attRoot) State.isPressingSkill = false end)
+		if tick() - lastCategorySwitch >= 1.1 then
+			pvpCategoryIndex = (pvpCategoryIndex % #pvpCategories) + 1
+			currentPvpCategory = pvpCategories[pvpCategoryIndex]
+			lastCategorySwitch = tick()
+		end
+		if not State.isPressingSkill and tick() - lastCategoryAttack >= 0.18 then
+			lastCategoryAttack = tick()
+			local tool = equipCategory(currentPvpCategory)
+			if tool and tick() - State.lastEquipTime >= 0.25 then
+				performCategoryAttack(currentPvpCategory, attChar, true, false, true)
+			end
 		end
 	end)
 end
 
-local function onCharacterAdded(char)
+function onCharacterAdded(char)
 	if not char then return end
 	local hum = char:WaitForChild("Humanoid", 10)
 	if not hum then return end
@@ -3540,11 +4137,12 @@ task.spawn(function()
 	end
 end)
 
--- === UI ===
-local function createToggleSwitch(parent, label, initialEnabled, onToggle)
-	local sw = mk("Frame", {Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,0), BackgroundColor3=Color3.fromRGB(60,60,80), BorderSizePixel=0}, parent)
+
+function createToggleSwitch(parent, label, initialEnabled, onToggle, rowHeight)
+	rowHeight = rowHeight or 45
+	local sw = mk("Frame", {Size=UDim2.new(1,-15,0,rowHeight), Position=UDim2.new(0,7.5,0,0), BackgroundColor3=Color3.fromRGB(60,60,80), BorderSizePixel=0}, parent)
 	mk("UICorner", {CornerRadius=UDim.new(0,9)}, sw)
-	mk("TextLabel", {Text=label, Size=UDim2.new(1,-90,1,0), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21, TextXAlignment=Enum.TextXAlignment.Left}, sw)
+	mk("TextLabel", {Text=label, Size=UDim2.new(1,-90,1,0), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=rowHeight > 45 and 15 or 21, TextWrapped=rowHeight > 45, TextXAlignment=Enum.TextXAlignment.Left}, sw)
 	local bg = mk("Frame", {Size=UDim2.new(0,60,0,30), Position=UDim2.new(1,-67.5,0.5,-15), BackgroundColor3=Color3.fromRGB(80,80,90), BorderSizePixel=0}, sw)
 	mk("UICorner", {CornerRadius=UDim.new(0,15)}, bg)
 	local knob = mk("Frame", {Size=UDim2.new(0,24,0,24), BackgroundColor3=Color3.fromRGB(255,255,255), BorderSizePixel=0}, bg)
@@ -3566,7 +4164,7 @@ local function createToggleSwitch(parent, label, initialEnabled, onToggle)
 	return sw, function(s) isEnabled = s upd() end
 end
 
-local function createDropdownToggleRow(parent, labelText, btnText, initialEnabled, yPos, onBtnClick, onToggle)
+function createDropdownToggleRow(parent, labelText, btnText, initialEnabled, yPos, onBtnClick, onToggle)
 	local row = mk("Frame", {Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,yPos), BackgroundColor3=Color3.fromRGB(60,60,80), BorderSizePixel=0}, parent)
 	mk("UICorner", {CornerRadius=UDim.new(0,9)}, row)
 	mk("TextLabel", {Text=labelText, Size=UDim2.new(0,210,1,0), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21, TextXAlignment=Enum.TextXAlignment.Left}, row)
@@ -3597,7 +4195,7 @@ local function createDropdownToggleRow(parent, labelText, btnText, initialEnable
 	return btn, function(s) isEn = s upd() end
 end
 
-local function createStatusToggleRow(parent, labelText, statusText, initialEnabled, yPos, onToggle)
+function createStatusToggleRow(parent, labelText, statusText, initialEnabled, yPos, onToggle)
 	local row = mk("Frame", {Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,yPos), BackgroundColor3=Color3.fromRGB(60,60,80), BorderSizePixel=0}, parent)
 	mk("UICorner", {CornerRadius=UDim.new(0,9)}, row)
 	mk("TextLabel", {Text=labelText, Size=UDim2.new(0,210,1,0), Position=UDim2.new(0,12,0,0), BackgroundTransparency=1, TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21, TextXAlignment=Enum.TextXAlignment.Left}, row)
@@ -3625,7 +4223,7 @@ local function createStatusToggleRow(parent, labelText, statusText, initialEnabl
 	return statusLbl, function(s) isEn = s upd() end
 end
 
-local function createCategorySelector(parent, titleText, initialCat, yPos, onSelect)
+function createCategorySelector(parent, titleText, initialCat, yPos, onSelect)
 	mk("TextLabel", {Text=titleText, Size=UDim2.new(1,-15,0,30), Position=UDim2.new(0,7.5,0,yPos), BackgroundTransparency=1, TextColor3=Color3.fromRGB(190,190,240), Font=Enum.Font.GothamBold, TextSize=18, TextXAlignment=Enum.TextXAlignment.Left}, parent)
 	local row = mk("Frame", {Size=UDim2.new(1,-15,0,42), Position=UDim2.new(0,7.5,0,yPos+33), BackgroundTransparency=1}, parent)
 	mk("UIListLayout", {FillDirection=Enum.FillDirection.Horizontal, Padding=UDim.new(0,7.5)}, row)
@@ -3646,7 +4244,7 @@ local function createCategorySelector(parent, titleText, initialCat, yPos, onSel
 	return yPos + 82.5
 end
 
-local function createPercentSlider(parent, titleText, minV, maxV, initV, yPos, onChanged)
+function createPercentSlider(parent, titleText, minV, maxV, initV, yPos, onChanged)
 	local c = mk("Frame", {Size=UDim2.new(1,-15,0,78), Position=UDim2.new(0,7.5,0,yPos), BackgroundColor3=Color3.fromRGB(48,48,64), BorderSizePixel=0}, parent)
 	mk("UICorner", {CornerRadius=UDim.new(0,9)}, c)
 	local lbl = mk("TextLabel", {Text=string.format("%s %d%%", titleText, initV), Size=UDim2.new(1,-24,0,30), Position=UDim2.new(0,12,0,4.5), BackgroundTransparency=1, TextColor3=Color3.fromRGB(235,235,255), Font=Enum.Font.GothamSemibold, TextSize=19.5, TextXAlignment=Enum.TextXAlignment.Left}, c)
@@ -3680,13 +4278,13 @@ local function createPercentSlider(parent, titleText, minV, maxV, initV, yPos, o
 	return yPos + 85.5
 end
 
-local function formatSkillsText()
+function formatSkillsText()
 	local t = {}
 	for _, k in ipairs(SKILL_ORDER) do if State.selectedSkills[k] then table.insert(t, k) end end
 	return T("selectSkillsBtn") .. ": " .. (#t>0 and table.concat(t, ", ") or T("skillsNone"))
 end
 
-local function createSkillWindow()
+function createSkillWindow()
 	if UIRefs.skillWindow then UIRefs.skillWindow:Destroy() UIRefs.skillWindow = nil return end
 	local gui = mk("ScreenGui", {Name="SkillSelector", ResetOnSpawn=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling}, player:WaitForChild("PlayerGui"))
 	UIRefs.skillWindow = gui
@@ -3709,7 +4307,7 @@ local function createSkillWindow()
 	dBtn.MouseButton1Click:Connect(function() gui:Destroy() UIRefs.skillWindow=nil end)
 end
 
-local function createMaterialWindow()
+function createMaterialWindow()
 	if UIRefs.materialWindow then UIRefs.materialWindow:Destroy() UIRefs.materialWindow = nil return end
 	local mw = mk("ScreenGui", {Name="MaterialSelector", ResetOnSpawn=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling}, player:WaitForChild("PlayerGui"))
 	UIRefs.materialWindow = mw
@@ -3734,7 +4332,7 @@ local function createMaterialWindow()
 	scr.CanvasSize = UDim2.new(0,0,0,y)
 end
 
-local function createRaidWindow()
+function createRaidWindow()
 	if UIRefs.raidWindow then UIRefs.raidWindow:Destroy() UIRefs.raidWindow = nil return end
 	local rw = mk("ScreenGui", {Name="RaidSelector", ResetOnSpawn=false, ZIndexBehavior=Enum.ZIndexBehavior.Sibling}, player:WaitForChild("PlayerGui"))
 	UIRefs.raidWindow = rw
@@ -3759,13 +4357,13 @@ local function createRaidWindow()
 	scr.CanvasSize = UDim2.new(0,0,0,y)
 end
 
-local function updateRadarClearText()
+function updateRadarClearText()
 	if UIRefs.radarClearLbl and UIRefs.radarClearLbl.Parent then
 		UIRefs.radarClearLbl.Text = string.format(T("radarClearFmt"), State.radarDistance)
 	end
 end
 
-local function initRadar()
+function initRadar()
 	if _G.PidromaniaRadarConn then _G.PidromaniaRadarConn:Disconnect() _G.PidromaniaRadarConn = nil end
 	local pGui = player:WaitForChild("PlayerGui")
 	for _, v in ipairs(pGui:GetChildren()) do if v.Name == "PidromaniaRadar" then v:Destroy() end end
@@ -3876,12 +4474,13 @@ local function initRadar()
 	end)
 end
 
-local function applyPendingToggles()
+function applyPendingToggles()
 	if pendingToggles.isFrozen then State.isFrozen = true freezePlayer() end
 	if pendingToggles.bringMobsEnabled then startBringMobs() end
 	if pendingToggles.aimbotActive then startAimbot() end
 	if pendingToggles.stickToPlayerActive then startStickToPlayer() end
 	if pendingToggles.isQuestFarming then startQuestFarm() end
+	if State.autoSecondSeaEnabled and getCurrentSea() == 1 and (getPlayerLevel() or 0) >= 700 then task.spawn(runSecondSeaTransition) end
 	if pendingToggles.isMaterialFarming and State.selectedMaterialType then startMaterialsFarm(State.selectedMaterialType) end
 	if pendingToggles.isBonesFarming then startBonesFarm() end
 	if pendingToggles.isCakeFarming then startCakeFarm() end
@@ -3894,7 +4493,7 @@ local function applyPendingToggles()
 	table.clear(pendingToggles)
 end
 
-local function rebuildGUI(initialTab)
+function rebuildGUI(initialTab)
 	if UIRefs.screenGuiMain then UIRefs.screenGuiMain:Destroy() end
 	local pGui = player:WaitForChild("PlayerGui")
 	for _, v in ipairs(pGui:GetChildren()) do if v.Name == "PidromaniaHub" then v:Destroy() end end
@@ -3961,7 +4560,7 @@ local function rebuildGUI(initialTab)
 		clr()
 		mk("TextLabel", {Text=T("selectFloor"), Size=UDim2.new(1,0,0,37.5), BackgroundTransparency=1, TextColor3=Color3.fromRGB(200,200,255), Font=Enum.Font.GothamBold, TextSize=21}, cc)
 		for i, d in ipairs(FLOORS) do
-			local fn, seaKey, pid = unpack(d)
+			local fn, seaKey, pid = d[1], d[2], d[3][1]
 			local b = mk("TextButton", {Text=string.format(T("floorFmt"), fn, T(seaKey)), Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,45+(i-1)*52.5), BackgroundColor3=Color3.fromRGB(60,60,80), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21}, cc)
 			mk("UICorner", {CornerRadius=UDim.new(0,9)}, b)
 			b.MouseButton1Click:Connect(function() flyTo(Vector3.new(0,100,0), function() pcall(function() TeleportService:Teleport(pid, player) end) end) end)
@@ -3969,6 +4568,7 @@ local function rebuildGUI(initialTab)
 		cc.CanvasSize = UDim2.new(0,0,0,#FLOORS*52.5+60)
 	end
 
+	local showSecondSeaSteps
 	local function showFarm()
 		clr()
 		local y = 0
@@ -3979,7 +4579,29 @@ local function rebuildGUI(initialTab)
 			if en then startQuestFarm() else stopQuestFarm() end
 		end)
 		qSw.Position = UDim2.new(0,7.5,0,y)
-		y += 52.5
+				y += 52.5
+
+		if getCurrentSea() == 1 then
+			local s2Sw = createToggleSwitch(cc, T("secondSeaQuestToggle"), State.autoSecondSeaEnabled, function(enabled)
+				State.autoSecondSeaEnabled = enabled
+				saveConfig()
+				if enabled and (getPlayerLevel() or 0) >= 700 then task.spawn(runSecondSeaTransition) end
+				if not enabled then
+					State.secondSeaTransitionActive = false
+					State.secondSeaTransitionAttempted = false
+					if getCurrentSea() == 1 and State.secondSeaResumeQuestFarm then
+						State.secondSeaResumeQuestFarm = false
+						startQuestFarm()
+					end
+				end
+			end, 60)
+			s2Sw.Position = UDim2.new(0,7.5,0,y)
+			y += 67.5
+			local stepBtn = mk("TextButton", {Text="Выбрать этап перехода во Второе море", Size=UDim2.new(1,-15,0,42), Position=UDim2.new(0,7.5,0,y), BackgroundColor3=Color3.fromRGB(65,85,125), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=17}, cc)
+			mk("UICorner", {CornerRadius=UDim.new(0,9)}, stepBtn)
+			stepBtn.MouseButton1Click:Connect(function() if showSecondSeaSteps then showSecondSeaSteps() end end)
+			y += 52.5
+		end
 
 		if getCurrentSea() >= 2 then
 			local rBtn, rUpd = createDropdownToggleRow(
@@ -4067,6 +4689,24 @@ local function rebuildGUI(initialTab)
 		cc.CanvasSize = UDim2.new(0,0,0,y+15)
 	end
 
+	showSecondSeaSteps = function()
+		clr()
+		mk("TextLabel", {Text="Этап перехода во Второе море", Size=UDim2.new(1,0,0,42), BackgroundTransparency=1, TextColor3=Color3.fromRGB(200,200,255), Font=Enum.Font.GothamBold, TextSize=19}, cc)
+		local steps = {{"Начать с начала", "start"}, {"Открыть дверь (NPC + ключ)", "door"}, {"Убить босса + диалог + вернуться", "boss"}, {"Прилететь обратно к NPC", "npc"}}
+		for i, item in ipairs(steps) do
+			local b = mk("TextButton", {Text=item[1], Size=UDim2.new(1,-15,0,43), Position=UDim2.new(0,7.5,0,48+(i-1)*51), BackgroundColor3=Color3.fromRGB(60,75,105), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=17}, cc)
+			mk("UICorner", {CornerRadius=UDim.new(0,9)}, b)
+			b.MouseButton1Click:Connect(function()
+				if State.secondSeaTransitionActive then showNotification(T("notifError"), "Этап уже выполняется.") return end
+				runSecondSeaStep(item[2])
+			end)
+		end
+		local back = mk("TextButton", {Text="Назад", Size=UDim2.new(1,-15,0,38), Position=UDim2.new(0,7.5,0,258), BackgroundColor3=Color3.fromRGB(75,75,85), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=17}, cc)
+		mk("UICorner", {CornerRadius=UDim.new(0,9)}, back)
+		back.MouseButton1Click:Connect(showFarm)
+		cc.CanvasSize = UDim2.new(0,0,0,310)
+	end
+
 	local function showLocations()
 		clr()
 		mk("TextLabel", {Text=T("selectLocation"), Size=UDim2.new(1,0,0,37.5), BackgroundTransparency=1, TextColor3=Color3.fromRGB(200,200,255), Font=Enum.Font.GothamBold, TextSize=21}, cc)
@@ -4121,8 +4761,7 @@ local function rebuildGUI(initialTab)
 	end
 
 
--- Автокрутка фруктов у Zioles (Blox Fruit Gacha).
-local function purchaseRandomFruit()
+function purchaseRandomFruit()
 	local modules = ReplicatedStorage:FindFirstChild("Modules")
 	local net = modules and modules:FindFirstChild("Net")
 	local rfFolder = net and net:FindFirstChild("RF")
@@ -4154,7 +4793,7 @@ local function purchaseRandomFruit()
 	return okBuy and buyResult ~= false, buyResult
 end
 
-local function startFruitRolling()
+function startFruitRolling()
 	if State.isFruitRolling then return end
 	SessionIds.fruitRoll += 1
 	local myId = SessionIds.fruitRoll
@@ -4164,7 +4803,7 @@ local function startFruitRolling()
 		while State.isFruitRolling and SessionIds.fruitRoll == myId do
 			local ok, result = purchaseRandomFruit()
 			if not ok then
-				warn("[Pidromania Gacha] Purchase failed:", result)
+
 				task.wait(3)
 			else
 				task.wait(1.5)
@@ -4173,7 +4812,7 @@ local function startFruitRolling()
 	end)
 end
 
-local function stopFruitRolling()
+function stopFruitRolling()
 	SessionIds.fruitRoll += 1
 	State.isFruitRolling = false
 end
@@ -4263,7 +4902,7 @@ end
 		end
 		y += 55
 
-		-- Main weapon, skill selection and input controls moved here from Tools.
+
 		y = createCategorySelector(cc, T("mainWeaponTitle"), State.mainWeapon, y, function(c) State.mainWeapon = c end)
 		local sb = mk("TextButton", {Text=formatSkillsText(), Size=UDim2.new(1,-15,0,45), Position=UDim2.new(0,7.5,0,y), BackgroundColor3=Color3.fromRGB(70,70,95), TextColor3=Color3.fromRGB(240,240,255), Font=Enum.Font.GothamSemibold, TextSize=21}, cc)
 		mk("UICorner", {CornerRadius=UDim.new(0,9)}, sb)
@@ -4402,5 +5041,13 @@ if State.autoHakiEnabled then
 	end)
 end
 applyPendingToggles()
+task.spawn(function()
+	while true do
+		task.wait(1)
+		if State.autoSecondSeaEnabled and getCurrentSea() == 1 and (getPlayerLevel() or 0) >= 700 then
+			runSecondSeaTransition()
+		end
+	end
+end)
 initRadar()
 rebuildGUI()
