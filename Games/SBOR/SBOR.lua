@@ -20,7 +20,14 @@ local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local KEY = Enum.KeyCode
 local CLICK_Y_OFFSET = 58 -- смещение для кликов по GUI (как было в оригинале)
+local Lighting = game:GetService("Lighting")
 
+Lighting.Brightness = 3
+Lighting.ClockTime = 14
+Lighting.GlobalShadows = false
+Lighting.FogEnd = 100000
+Lighting.Ambient = Color3.new(1, 1, 1)
+Lighting.OutdoorAmbient = Color3.new(1, 1, 1)
 ------------------------------------------------------------------
 -- Утилиты
 ------------------------------------------------------------------
@@ -134,6 +141,9 @@ local translations = {
     ru = {
         hubTitle = "Pidromania Hub: Sword Blox Online", byAuthor = "by @Pidromania",
         lang_ru = "Русский", lang_uk = "Українська", lang_en = "English",
+        teleportWarning = "Телепортация может привести к блокировке аккаунта. Рекомендуется сначала подойти ближе к нужному месту и только после этого телепортироваться, чтобы сократить разницу в координатах. Вы уверены, что хотите продолжить?",
+        teleportYes = "Да, уверен",
+        teleportNo = "Нет, отменить",
         floorBtn = "Этаж %d — %s",
         floor = "Этаж", teleports = "Телепорт к мобам", bossRooms = "Телепорт к локациям",
         bossFarm = "Фарм боссов", materialFarm = "Фарм ресурсов", paths = "Пути",
@@ -187,6 +197,9 @@ local translations = {
         lockEvade = "ЭКСТРЕННАЯ ЭВАКУАЦИЯ: БЛОКИРОВКА И СМЕНА СЕРВЕРА...", lockBtn = "ЭКСТРЕНО ОТКЛЮЧИТЬ ЗАЩИТУ",
     },
     uk = {
+        teleportWarning = "Телепортація може призвести до блокування облікового запису. Рекомендується спочатку підійти ближче до потрібного місця й лише після цього телепортуватися, щоб зменшити різницю в координатах. Ви впевнені, що хочете продовжити?",
+        teleportYes = "Так, упевнений",
+        teleportNo = "Ні, скасувати",
         floorBtn = "Поверх %d — %s",
         floor = "Поверх", teleports = "Телепорт до мобів", bossRooms = "Телепорт до локацій",
         bossFarm = "Фарм босів", materialFarm = "Фарм ресурсів", paths = "Шляхи",
@@ -240,6 +253,9 @@ local translations = {
         lockEvade = "ЕКСТРЕНА ЕВАКУАЦІЯ: БЛОКУВАННЯ ТА ЗМІНА СЕРВЕРА...", lockBtn = "ЕКСТРЕНО ВИМКНУТИ ЗАХИСТ",
     },
     en = {
+        teleportWarning = "Teleporting may result in an account ban. It is recommended that you move closer to your destination before teleporting to reduce the distance between your current position and the target. Are you sure you want to continue?",
+        teleportYes = "Yes, I'm sure",
+        teleportNo = "No, cancel",
         floorBtn = "Floor %d — %s",
         floor = "Floor", teleports = "Teleport to mobs", bossRooms = "Teleport to locations",
         bossFarm = "Boss farm", materialFarm = "Resource farm", paths = "Paths",
@@ -525,6 +541,23 @@ local function currentFloorData()
     end
 end
 
+if game.PlaceId == 130463264320898 then
+    task.spawn(function()
+        local q = workspace:WaitForChild("QuestItems", 15)
+        if not q then return end
+
+        for _,v in ipairs({
+            {"SpiritsArena-Action","Spikes-Action"},
+            {"InnerSanctumBarrier-Action","Rock-Action"},
+            {"CabinBarrier-Action","Barrier-Action"}
+        }) do
+            local folder = q:WaitForChild(v[1], 10)
+            local obj = folder and folder:WaitForChild(v[2], 10)
+            if obj then obj:Destroy() end
+        end
+    end)
+end
+
 ------------------------------------------------------------------
 -- Универсальный цикл с флагом S[flag]
 -- step() возвращает паузу в секундах или false (остановить цикл)
@@ -651,6 +684,96 @@ end)
 local function teleport(pos)
     local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     if hrp then hrp.CFrame = CFrame.new(pos) end
+end
+
+-- Единое подтверждение перед любым ручным телепортом или запуском фарма.
+-- Затемнение и блокировка распространяются только на главное окно хаба.
+local teleportConfirmGui
+local function confirmTeleport(action, onCancel)
+    if teleportConfirmGui then teleportConfirmGui:Destroy() end
+
+    local mainFrame = screenGuiMain and screenGuiMain:FindFirstChild("PidromaniaMain")
+    if not mainFrame then
+        -- Если главное окно недоступно, не выполняем действие без подтверждения.
+        return
+    end
+
+    local shade = new("Frame", {
+        Name = "PidromaniaTeleportConfirm",
+        Size = UDim2.new(1, 0, 1, 0),
+        Position = UDim2.new(0, 0, 0, 0),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        BackgroundTransparency = 0.42,
+        BorderSizePixel = 0,
+        Active = true,
+        ZIndex = 1000
+    }, mainFrame)
+    teleportConfirmGui = shade
+    round(shade, 15)
+
+    local panel = new("Frame", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0.82, 0, 0, 270),
+        BackgroundColor3 = Color3.fromRGB(27, 27, 36),
+        BorderSizePixel = 0,
+        ZIndex = 1001
+    }, shade)
+    panel.Size = UDim2.new(0, 580, 0, 270)
+    round(panel, 14)
+
+    new("TextLabel", {
+        Position = UDim2.new(0, 24, 0, 18),
+        Size = UDim2.new(1, -48, 0, 155),
+        BackgroundTransparency = 1,
+        Text = T("teleportWarning"),
+        TextColor3 = Color3.fromRGB(245, 245, 255),
+        Font = Enum.Font.GothamSemibold,
+        TextSize = 18,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextYAlignment = Enum.TextYAlignment.Center,
+        ZIndex = 1002
+    }, panel)
+
+    local yes = new("TextButton", {
+        Position = UDim2.new(0, 22, 1, -76),
+        Size = UDim2.new(0.5, -30, 0, 50),
+        BackgroundColor3 = Color3.fromRGB(45, 135, 75),
+        Text = T("teleportYes"),
+        TextColor3 = Color3.new(1, 1, 1),
+        Font = Enum.Font.GothamBold,
+        TextSize = 18,
+        ZIndex = 1002
+    }, panel)
+    round(yes, 9)
+
+    local no = new("TextButton", {
+        Position = UDim2.new(0.5, 8, 1, -76),
+        Size = UDim2.new(0.5, -30, 0, 50),
+        BackgroundColor3 = Color3.fromRGB(150, 55, 55),
+        Text = T("teleportNo"),
+        TextColor3 = Color3.new(1, 1, 1),
+        Font = Enum.Font.GothamBold,
+        TextSize = 18,
+        TextWrapped = true,
+        ZIndex = 1002
+    }, panel)
+    round(no, 9)
+
+    local function close()
+        if teleportConfirmGui == shade then teleportConfirmGui = nil end
+        shade:Destroy()
+    end
+
+    yes.MouseButton1Click:Connect(function()
+        close()
+        if action then task.spawn(action) end
+    end)
+    no.MouseButton1Click:Connect(function()
+        close()
+        if onCancel then onCancel() end
+    end)
 end
 
 local function spawnPlatform(pos)
@@ -2757,7 +2880,9 @@ local function showFloors()
     for _, f in ipairs(FLOORS) do
         if f[3] == game.PlaceId or isFloorUnlocked(f[1], f[3]) then
             button(string.format(T("floorBtn"), f[1], f[2]), function()
-                pcall(function() TeleportService:Teleport(f[3], player) end)
+                confirmTeleport(function()
+                    pcall(function() TeleportService:Teleport(f[3], player) end)
+                end)
             end)
         end
     end
@@ -2773,7 +2898,9 @@ local function teleportPage(headerKey, headerColor, source, emptyKey)
     if not list or #list == 0 then note(T(emptyKey), Color3.fromRGB(255, 255, 100)) return end
     for _, d in ipairs(list) do
         local x, y, z = d[2], d[3], d[4]
-        button(N(d[1]), function() teleport(Vector3.new(x, y, z)) end)
+        button(N(d[1]), function()
+            confirmTeleport(function() teleport(Vector3.new(x, y, z)) end)
+        end)
     end
 end
 local function showBosses() teleportPage("bossesOfFloor", COL_TITLE, BOSSES, "noBosses") end
@@ -2786,10 +2913,21 @@ local function showBossFarms()
     if not farms or #farms == 0 then title(T("noFarms")) return end
     for _, d in ipairs(farms) do
         local id, pos = d[1], d[2]
-        toggle(N(FARM_NAMES[id] or id), S.farmMode == id, function(on)
-            stopAllFarms()
-            if on then startGenericFarm(id, pos) end
-            SaveConfig()
+        local _, setFarmToggle
+        _, setFarmToggle = toggle(N(FARM_NAMES[id] or id), S.farmMode == id, function(on)
+            if on then
+                -- Возвращаем переключатель в исходное положение до ответа в окне.
+                setFarmToggle(false)
+                confirmTeleport(function()
+                    stopAllFarms()
+                    startGenericFarm(id, pos)
+                    setFarmToggle(true)
+                    SaveConfig()
+                end)
+            else
+                stopAllFarms()
+                SaveConfig()
+            end
         end)
     end
 end
@@ -3092,7 +3230,7 @@ function rebuildGUI()
     screenGuiMain = new("ScreenGui", {Name = "PidromaniaHub", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Enabled = not isEvading}, playerGui)
     ApplyMobileScale(screenGuiMain, 1250)
 
-    local main = new("Frame", {Size = UDim2.new(0, 1200, 0, 750), Position = UDim2.new(0.5, -600, 0.5, -375), BackgroundColor3 = Color3.fromRGB(20, 20, 25), BorderSizePixel = 0, Active = true}, screenGuiMain)
+    local main = new("Frame", {Name = "PidromaniaMain", Size = UDim2.new(0, 1200, 0, 750), Position = UDim2.new(0.5, -600, 0.5, -375), BackgroundColor3 = Color3.fromRGB(20, 20, 25), BorderSizePixel = 0, Active = true}, screenGuiMain)
     round(main, 15)
     local mini = new("Frame", {Size = UDim2.new(0, 150, 0, 45), Position = UDim2.new(0, 10, 0, 10), BackgroundColor3 = Color3.fromRGB(30, 30, 40), BorderSizePixel = 0, Visible = false, Active = true}, screenGuiMain)
     round(mini, 9)
